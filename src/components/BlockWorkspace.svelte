@@ -888,6 +888,10 @@
     flex-direction: column;
     min-height: 0;
     overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--card-radius);
+    background: var(--color-surface-solid);
+    box-shadow: var(--shadow-lg);
   }
 
   .card-header {
