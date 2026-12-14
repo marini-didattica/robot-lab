@@ -1,0 +1,374 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  createEmptyGrid,
+  evaluateCondition,
+  evaluateCompute,
+  formatCompute,
+  formatCondition,
+  resizeGrid,
+  runProgram,
+  type Block,
+  type ComputeBlock,
+  type ExecutionEvent,
+  type Grid,
+} from './engine';
+import { getPreset } from './presets';
+
+function run(program: Block[], grid: Grid, stepLimit?: number): ExecutionEvent[] {
+  return [...runProgram(program, grid, stepLimit === undefined ? {} : { stepLimit })];
+}
+
+function last(events: ExecutionEvent[]): ExecutionEvent {
+  return events[events.length - 1];
+}
+
+const block = (id: string, type: Block['type']): Block => ({ id, type }) as Block;
+
+describe('grid helpers', () => {
+  test('creates empty grids and resizes preserving overlapping cells', () => {
+    const grid = createEmptyGrid(3, 2, 7);
+    expect(grid.cells).toEqual([
+      [7, 7, 7],
+      [7, 7, 7],
+    ]);
+
+    grid.cells[0][0] = 4;
+    grid.cells[1][2] = 9;
+
+    const smaller = resizeGrid(grid, 2, 1);
+    expect(smaller).toEqual({
+      cols: 2,
+      rows: 2,
+      cells: [
+        [4, 7],
+        [7, 7],
+      ],
+    });
+
+    const bigger = resizeGrid(grid, 5, 3);
+    expect(bigger.cols).toBe(5);
+    expect(bigger.rows).toBe(3);
+    expect(bigger.cells[0]).toEqual([4, 7, 7, 0, 0]);
+    expect(bigger.cells[1]).toEqual([7, 7, 9, 0, 0]);
+    expect(bigger.cells[2]).toEqual([0, 0, 0, 0, 0]);
+
+    expect(resizeGrid(grid, 99, 0)).toMatchObject({ cols: 8, rows: 2 });
+    expect(resizeGrid(grid, -5, 1)).toMatchObject({ cols: 2, rows: 2 });
+  });
+});
+
+describe('movement', () => {
+  test('starts at top-left facing east and moves forward', () => {
+    const events = run([block('f1', 'forward'), block('f2', 'forward')], createEmptyGrid(4, 3));
+    expect(last(events).status).toBe('done');
+    expect(last(events).state.robot).toEqual({ row: 0, col: 2, dir: 0 });
+    expect(events[0].message).toContain('riga 1, colonna 2');
+  });
+
+  test('left and right turn 90 degrees without moving', () => {
+    const events = run(
+      [
+        block('r', 'right'),
+        block('f1', 'forward'),
+        block('l', 'left'),
+        block('l2', 'left'),
+        block('f2', 'forward'),
+      ],
+      createEmptyGrid(4, 4),
+    );
+    // east -> south -> (1,0) -> east -> north -> (0,0)
+    expect(last(events).state.robot).toEqual({ row: 0, col: 0, dir: 3 });
+    expect(events[0].state.robot).toEqual({ row: 0, col: 0, dir: 1 });
+  });
+
+  test('turning right four times returns to the initial direction', () => {
+    const events = run(
+      [block('r1', 'right'), block('r2', 'right'), block('r3', 'right'), block('r4', 'right')],
+      createEmptyGrid(2, 2),
+    );
+    expect(last(events).state.robot.dir).toBe(0);
+  });
+
+  test('going out of bounds stops with an error and does not move the robot', () => {
+    const events = run(
+      [block('f1', 'forward'), block('f2', 'forward'), block('f3', 'forward')],
+      createEmptyGrid(2, 2),
+    );
+    const error = last(events);
+    expect(error.status).toBe('error');
+    expect(error.errorReason).toBe('out_of_bounds');
+    expect(error.blockId).toBe('f2');
+    expect(error.kind).toBe('error');
+    expect(error.state.robot).toEqual({ row: 0, col: 1, dir: 0 });
+    expect(events).toHaveLength(2);
+  });
+
+  test('turning north from the top row makes forward leave the grid', () => {
+    const events = run([block('l', 'left'), block('f', 'forward')], createEmptyGrid(3, 3));
+    expect(last(events).status).toBe('error');
+    expect(last(events).errorReason).toBe('out_of_bounds');
+  });
+});
+
+describe('memory operations', () => {
+  test('read_a and read_b copy the number under the robot into the slots', () => {
+    const grid = createEmptyGrid(3, 2);
+    grid.cells[0][0] = 12;
+    grid.cells[0][1] = 34;
+    const events = run(
+      [block('a', 'read_a'), block('f', 'forward'), block('b', 'read_b')],
+      grid,
+    );
+    expect(last(events).state.memory).toEqual({ A: 12, B: 34 });
+    expect(events[0].memoryPulse).toBe('A');
+    expect(events[2].memoryPulse).toBe('B');
+  });
+
+  test('compute blocks handle set, +, -, * with numbers and slots', () => {
+    const grid = createEmptyGrid(2, 2);
+    const program: Block[] = [
+      { id: 'c1', type: 'compute', target: 'A', op: 'set', left: 'A', right: { kind: 'number', value: 5 } },
+      { id: 'c2', type: 'compute', target: 'A', op: '+', left: 'A', right: { kind: 'number', value: 3 } },
+      { id: 'c3', type: 'compute', target: 'B', op: 'set', left: 'B', right: { kind: 'slot', slot: 'A' } },
+      { id: 'c4', type: 'compute', target: 'B', op: '-', left: 'B', right: { kind: 'number', value: 2 } },
+      { id: 'c5', type: 'compute', target: 'A', op: '*', left: 'A', right: { kind: 'slot', slot: 'B' } },
+    ];
+    const events = run(program, grid);
+    // A=5 -> A=8 -> B=8 -> B=6 -> A=8*6=48
+    expect(last(events).state.memory).toEqual({ A: 48, B: 6 });
+  });
+
+  test('compute format and evaluation helpers', () => {
+    const memory = { A: 4, B: 7 };
+    const add: ComputeBlock = {
+      id: 'c',
+      type: 'compute',
+      target: 'A',
+      op: '+',
+      left: 'A',
+      right: { kind: 'slot', slot: 'B' },
+    };
+    expect(formatCompute(add)).toBe('A = A + B');
+    expect(evaluateCompute(add, memory)).toBe(11);
+
+    const set: ComputeBlock = { ...add, op: 'set', right: { kind: 'number', value: -3 } };
+    expect(formatCompute(set)).toBe('A = −3');
+    expect(evaluateCompute(set, memory)).toBe(-3);
+
+    const tooBig: ComputeBlock = {
+      ...add,
+      op: '*',
+      left: 'B',
+      right: { kind: 'number', value: Number.MAX_SAFE_INTEGER },
+    };
+    expect(evaluateCompute(tooBig, { A: 0, B: 2 })).toBeNull();
+  });
+
+  test('overflow stops the program with an error', () => {
+    const events = run(
+      [
+        { id: 'c1', type: 'compute', target: 'A', op: 'set', left: 'A', right: { kind: 'number', value: 999999 } },
+        { id: 'c2', type: 'compute', target: 'A', op: '*', left: 'A', right: { kind: 'number', value: 999999 } },
+        { id: 'c3', type: 'compute', target: 'A', op: '*', left: 'A', right: { kind: 'number', value: 999999 } },
+      ],
+      createEmptyGrid(2, 2),
+    );
+    expect(last(events).status).toBe('error');
+    expect(last(events).errorReason).toBe('overflow');
+    expect(events.some((event) => event.status === 'error')).toBe(true);
+  });
+
+  test('changing a slot read in the same block uses the old value on the right-hand side', () => {
+    const events = run(
+      [
+        { id: 'c1', type: 'compute', target: 'A', op: 'set', left: 'A', right: { kind: 'number', value: 3 } },
+        { id: 'c2', type: 'compute', target: 'A', op: '+', left: 'A', right: { kind: 'slot', slot: 'A' } },
+      ],
+      createEmptyGrid(2, 2),
+    );
+    expect(last(events).state.memory.A).toBe(6);
+  });
+});
+
+describe('conditions', () => {
+  test('evaluates every comparison operator on slots and numbers', () => {
+    const memory = { A: 3, B: 5 };
+    expect(evaluateCondition({ left: 'A', op: '=', right: { kind: 'number', value: 3 } }, memory)).toBe(true);
+    expect(evaluateCondition({ left: 'A', op: '!=', right: { kind: 'slot', slot: 'B' } }, memory)).toBe(true);
+    expect(evaluateCondition({ left: 'A', op: '<', right: { kind: 'slot', slot: 'B' } }, memory)).toBe(true);
+    expect(evaluateCondition({ left: 'A', op: '<=', right: { kind: 'number', value: 3 } }, memory)).toBe(true);
+    expect(evaluateCondition({ left: 'B', op: '>', right: { kind: 'slot', slot: 'A' } }, memory)).toBe(true);
+    expect(evaluateCondition({ left: 'B', op: '>=', right: { kind: 'number', value: 6 } }, memory)).toBe(false);
+    expect(evaluateCondition({ left: 'B', op: '=', right: { kind: 'slot', slot: 'A' } }, memory)).toBe(false);
+  });
+
+  test('formats conditions with readable symbols', () => {
+    expect(formatCondition({ left: 'A', op: '!=', right: { kind: 'slot', slot: 'B' } })).toBe('A ≠ B');
+    expect(formatCondition({ left: 'B', op: '>=', right: { kind: 'number', value: 10 } })).toBe('B ≥ 10');
+  });
+});
+
+describe('repeat_until', () => {
+  test('skips the body when the condition is already true', () => {
+    const events = run(
+      [
+        {
+          id: 'loop',
+          type: 'repeat_until',
+          condition: { left: 'A', op: '=', right: { kind: 'number', value: 0 } },
+          body: [block('never', 'forward')],
+        },
+      ],
+      createEmptyGrid(2, 2),
+    );
+    expect(events).toHaveLength(2);
+    expect(events[0].kind).toBe('check');
+    expect(events[0].blockId).toBe('loop');
+    expect(events[0].message).toContain('Sì');
+    expect(last(events).state.robot).toEqual({ row: 0, col: 0, dir: 0 });
+    expect(last(events).status).toBe('done');
+  });
+
+  test('repeats the body until the condition becomes true', () => {
+    const events = run(
+      [
+        { id: 'set', type: 'compute', target: 'A', op: 'set', left: 'A', right: { kind: 'number', value: 3 } },
+        {
+          id: 'loop',
+          type: 'repeat_until',
+          condition: { left: 'A', op: '<=', right: { kind: 'number', value: 0 } },
+          body: [
+            block('f', 'forward'),
+            {
+              id: 'dec',
+              type: 'compute',
+              target: 'A',
+              op: '-',
+              left: 'A',
+              right: { kind: 'number', value: 1 },
+            },
+          ],
+        },
+      ],
+      createEmptyGrid(5, 2),
+    );
+    expect(last(events).status).toBe('done');
+    expect(last(events).state.robot).toEqual({ row: 0, col: 3, dir: 0 });
+    expect(last(events).state.memory.A).toBe(0);
+    // set + 3 * (check + forward + dec) + final check + done
+    expect(events).toHaveLength(1 + 3 * 3 + 1 + 1);
+  });
+
+  test('supports nested loops and conditions involving both slots', () => {
+    // Repeat outer while A != 2; inner loop decrements B from 2 to 0, then A goes up.
+    const program: Block[] = [
+      {
+        id: 'outer',
+        type: 'repeat_until',
+        condition: { left: 'A', op: '=', right: { kind: 'number', value: 2 } },
+        body: [
+          { id: 'setb', type: 'compute', target: 'B', op: 'set', left: 'B', right: { kind: 'number', value: 2 } },
+          {
+            id: 'inner',
+            type: 'repeat_until',
+            condition: { left: 'B', op: '=', right: { kind: 'number', value: 0 } },
+            body: [
+              {
+                id: 'decb',
+                type: 'compute',
+                target: 'B',
+                op: '-',
+                left: 'B',
+                right: { kind: 'number', value: 1 },
+              },
+            ],
+          },
+          {
+            id: 'inca',
+            type: 'compute',
+            target: 'A',
+            op: '+',
+            left: 'A',
+            right: { kind: 'number', value: 1 },
+          },
+        ],
+      },
+    ];
+    const events = run(program, createEmptyGrid(2, 2));
+    expect(last(events).status).toBe('done');
+    expect(last(events).state.memory).toEqual({ A: 2, B: 0 });
+    expect(events.some((event) => event.blockId === 'inner' && event.kind === 'check')).toBe(true);
+  });
+
+  test('stops an endless loop at the step limit', () => {
+    const events = run(
+      [
+        {
+          id: 'forever',
+          type: 'repeat_until',
+          condition: { left: 'A', op: '=', right: { kind: 'number', value: 1 } },
+          body: [],
+        },
+      ],
+      createEmptyGrid(2, 2),
+      undefined,
+    );
+    const error = last(events);
+    expect(error.status).toBe('error');
+    expect(error.errorReason).toBe('step_limit');
+    expect(events.length).toBeLessThanOrEqual(601);
+  });
+
+  test('respects a custom step limit', () => {
+    const events = run(
+      [
+        {
+          id: 'forever',
+          type: 'repeat_until',
+          condition: { left: 'A', op: '=', right: { kind: 'number', value: 1 } },
+          body: [block('f', 'forward')],
+        },
+      ],
+      createEmptyGrid(2, 2),
+      3,
+    );
+    expect(last(events).errorReason).toBe('step_limit');
+    expect(last(events).message).toContain('3');
+  });
+});
+
+describe('presets', () => {
+  test('somma sums 2 + 5 + 3 and stops on the 0', () => {
+    const { grid, program } = getPreset('somma').build();
+    const events = run(program, grid);
+    const end = last(events);
+    expect(end.status).toBe('done');
+    expect(end.state.memory).toEqual({ A: 0, B: 10 });
+    expect(end.state.robot).toEqual({ row: 0, col: 3, dir: 0 });
+  });
+
+  test('conta walks four cells while counting down', () => {
+    const { grid, program } = getPreset('conta').build();
+    const end = last(run(program, grid));
+    expect(end.status).toBe('done');
+    expect(end.state.memory).toEqual({ A: 0, B: 0 });
+    expect(end.state.robot).toEqual({ row: 0, col: 4, dir: 0 });
+  });
+
+  test('percorso walks an L shape using both slots', () => {
+    const { grid, program } = getPreset('percorso').build();
+    const end = last(run(program, grid));
+    expect(end.status).toBe('done');
+    expect(end.state.memory).toEqual({ A: 0, B: 0 });
+    expect(end.state.robot).toEqual({ row: 2, col: 3, dir: 1 });
+  });
+
+  test('preset builders return independent, deterministic copies', () => {
+    const first = getPreset('somma').build();
+    const second = getPreset('somma').build();
+    expect(first.program).toEqual(second.program);
+    expect(first.program).not.toBe(second.program);
+    first.grid.cells[0][0] = 999;
+    expect(second.grid.cells[0][0]).toBe(2);
+  });
+});

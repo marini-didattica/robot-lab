@@ -1,0 +1,34 @@
+{
+  "name": "robot-lab",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Un laboratorio di programmazione a blocchi con un robot, una griglia di numeri e due slot di memoria.",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "bun test",
+    "check": "astro check",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/svelte": "^9.1.7",
+    "@lucide/svelte": "^1.91.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.5.1",
+    "svelte": "^5.61.0",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.4",
+    "@types/bun": "^1.4.5",
+    "typescript": "^5.9.3"
+  },
+  "allowScripts": {
+    "esbuild": true
+  }
+}

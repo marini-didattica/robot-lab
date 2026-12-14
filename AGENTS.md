@@ -1,0 +1,41 @@
+# AGENTS.md
+
+Robot Lab is a small browser-only block-programming game: a robot moves on a
+numbered grid, reads cells into memory slots `A`/`B`, performs arithmetic and
+repeats blocks until a memory condition is true. The visual language follows
+`../marini-didattica.github.io` (Inter, OKLCH cyan tokens, light/dark themes).
+
+## Architecture
+
+- Astro 7 static site + Svelte 5 island (`RobotGame.svelte`, `client:load`) +
+  Tailwind CSS 4.
+- `src/lib/engine.ts` is the single source of truth for semantics: a pure
+  generator interpreter (`runProgram`) yielding one event per action and per
+  `repeat_until` condition check. Keep it framework-free.
+- `src/lib/blocks.ts` holds immutable block-tree operations and palette
+  factories; `src/lib/presets.ts` builds deterministic example grids/programs
+  (deterministic ids keep SSR and hydration markup identical).
+- `BlockWorkspace.svelte` owns the palette and recursive block editor. Insertion
+  via palette clicks uses an explicit cursor (`insertTarget`); drag & drop uses
+  drop gaps that are always in the layout plus each list's end zone. Do not make
+  drop zones appear only during drag: it shifts the blocks and breaks aiming.
+- `RobotGame.svelte` owns execution state (`idle | running | paused | done |
+  error`), the grid editor, transport controls, status bar and guide dialog.
+  Editing the grid/program while not running resets the robot to the start.
+- `MemoryBubble.svelte` renders the cloud-shaped memory bubble over the robot;
+  the robot overlay is `.robot-anchor` positioned by percentages over the grid,
+  and `ResizeObserver` supplies the cell width for edge-aligned bubbles.
+
+## Rules
+
+- UI copy is Italian (`tu` form, clear and short); code, comments and tests are
+  English.
+- `repeat_until` is a pre-test loop (Scratch semantics): check first, skip the
+  body if already true. Conditions may only reference slots `A`/`B` and numbers.
+- Keep values safe integers; out-of-bounds moves and the 600-step limit are
+  user-facing errors, not crashes.
+- Blocks live on a light pastel palette in both color schemes so their text
+  always stays dark and readable.
+- Run `bun test`, `bun run check` and `bun run build` after changes.
+- Do not add backend calls or external assets: the game must work offline and
+  keep all state in the browser.

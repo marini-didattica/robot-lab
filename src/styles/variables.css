@@ -1,0 +1,141 @@
+/* Design tokens for Robot Lab (OKLCH). */
+
+:root {
+  --color-neutral-50: oklch(98% 0 0);
+  --color-neutral-100: oklch(96% 0 0);
+  --color-neutral-200: oklch(92% 0 0);
+  --color-neutral-300: oklch(86% 0 0);
+  --color-neutral-400: oklch(72% 0 0);
+  --color-neutral-500: oklch(58% 0 0);
+  --color-neutral-600: oklch(44% 0 0);
+  --color-neutral-700: oklch(36% 0 0);
+  --color-neutral-800: oklch(26% 0 0);
+  --color-neutral-900: oklch(18% 0 0);
+  --color-neutral-950: oklch(10% 0 0);
+
+  --color-bg: oklch(97.6% 0.007 240);
+  --color-bg-secondary: oklch(94.4% 0.013 240);
+  --color-surface: oklch(100% 0 0 / 0.94);
+  --color-surface-solid: oklch(100% 0 0);
+  --color-surface-muted: oklch(96.5% 0.01 240);
+
+  --color-text: oklch(21% 0.03 255);
+  --color-text-secondary: oklch(46% 0.025 252);
+  --color-text-inverse: oklch(98% 0.005 240);
+  --color-ink: oklch(24% 0.035 255);
+
+  --color-border: oklch(90% 0.012 245);
+  --color-border-secondary: oklch(83% 0.018 245);
+
+  --color-accent: oklch(47.5% 0.155 238);
+  --color-accent-hover: oklch(40% 0.135 240);
+  --color-accent-soft: oklch(94% 0.03 235);
+  --color-accent-contrast: oklch(99% 0.005 235);
+
+  --color-success: oklch(60% 0.15 155);
+  --color-success-soft: oklch(94% 0.04 155);
+  --color-warning: oklch(72% 0.15 75);
+  --color-warning-soft: oklch(96% 0.045 85);
+  --color-error: oklch(58% 0.21 25);
+  --color-error-soft: oklch(95% 0.035 25);
+  --color-info: oklch(62% 0.15 250);
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', Menlo, Consolas, monospace;
+
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+  --space-3xl: 4rem;
+
+  --radius-sm: 0.125rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.25rem;
+  --radius-full: 9999px;
+
+  --shadow-sm: 0 1px 2px 0 oklch(0% 0 0 / 0.05);
+  --shadow-md: 0 4px 8px -2px oklch(0% 0 0 / 0.08), 0 2px 4px -2px oklch(0% 0 0 / 0.06);
+  --shadow-lg: 0 12px 24px -6px oklch(0% 0 0 / 0.1), 0 4px 8px -4px oklch(0% 0 0 / 0.07);
+  --shadow-xl: 0 24px 44px -12px oklch(0% 0 0 / 0.16), 0 8px 16px -8px oklch(0% 0 0 / 0.08);
+
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-base: 220ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 320ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  --z-dropdown: 10;
+  --z-sticky: 20;
+  --z-fixed: 30;
+  --z-modal-backdrop: 40;
+  --z-modal: 50;
+  --z-popover: 60;
+  --z-tooltip: 70;
+
+  --nav-height: 4rem;
+  --card-radius: var(--radius-2xl);
+  --button-radius: 0.625rem;
+  --input-radius: 0.5rem;
+
+  /* Robot lab specific */
+  --stage-dot: oklch(65% 0.11 235 / 0.24);
+  --stage-bg: oklch(96.8% 0.018 235);
+  --stage-glow: oklch(85% 0.06 235 / 0.45);
+  --tile-bg: oklch(100% 0 0);
+  --tile-border: oklch(88% 0.018 245);
+  --tile-robot-bg: oklch(94.5% 0.045 235);
+  --tile-robot-border: oklch(64% 0.14 235);
+  --bubble-bg: oklch(100% 0 0);
+  --bubble-border: oklch(25% 0.035 255);
+  --bubble-text: oklch(21% 0.03 255);
+  --step-ms: 500ms;
+}
+
+.dark {
+  --color-bg: oklch(16.5% 0.02 258);
+  --color-bg-secondary: oklch(20.5% 0.024 258);
+  --color-surface: oklch(22% 0.027 258 / 0.94);
+  --color-surface-solid: oklch(22% 0.027 258);
+  --color-surface-muted: oklch(25% 0.028 258);
+
+  --color-text: oklch(96% 0.008 250);
+  --color-text-secondary: oklch(73% 0.02 250);
+  --color-text-inverse: oklch(17% 0.02 258);
+  --color-ink: oklch(92% 0.025 240);
+
+  --color-border: oklch(29% 0.028 255);
+  --color-border-secondary: oklch(37% 0.03 255);
+
+  --color-accent: oklch(72% 0.14 232);
+  --color-accent-hover: oklch(80% 0.12 232);
+  --color-accent-soft: oklch(29% 0.055 240);
+  --color-accent-contrast: oklch(16% 0.03 250);
+
+  --color-success: oklch(72% 0.14 155);
+  --color-success-soft: oklch(27% 0.045 155);
+  --color-warning: oklch(80% 0.14 80);
+  --color-warning-soft: oklch(28% 0.045 80);
+  --color-error: oklch(72% 0.17 25);
+  --color-error-soft: oklch(27% 0.055 25);
+  --color-info: oklch(74% 0.13 250);
+
+  --shadow-sm: 0 1px 2px 0 oklch(0% 0 0 / 0.45);
+  --shadow-md: 0 4px 10px -1px oklch(0% 0 0 / 0.5), 0 2px 4px -2px oklch(0% 0 0 / 0.4);
+  --shadow-lg: 0 12px 24px -4px oklch(0% 0 0 / 0.55), 0 4px 8px -4px oklch(0% 0 0 / 0.45);
+  --shadow-xl: 0 24px 44px -10px oklch(0% 0 0 / 0.6), 0 8px 16px -8px oklch(0% 0 0 / 0.5);
+
+  --stage-dot: oklch(70% 0.09 235 / 0.18);
+  --stage-bg: oklch(19.5% 0.028 252);
+  --stage-glow: oklch(35% 0.07 240 / 0.5);
+  --tile-bg: oklch(26% 0.03 255);
+  --tile-border: oklch(34% 0.03 255);
+  --tile-robot-bg: oklch(32% 0.06 240);
+  --tile-robot-border: oklch(72% 0.13 232);
+  --bubble-bg: oklch(97% 0.008 240);
+  --bubble-border: oklch(24% 0.035 255);
+  --bubble-text: oklch(21% 0.03 255);
+}

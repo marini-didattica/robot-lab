@@ -1,0 +1,32 @@
+---
+import Navbar from '@/components/Navbar.astro';
+import RobotGame from '@/components/RobotGame.svelte';
+import { MAIN_SITE_URL, SITE_DESCRIPTION, SITE_NAME } from '@/consts';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout title={`${SITE_NAME} — Programmazione a blocchi`} description={SITE_DESCRIPTION}>
+  <Navbar slot="header" />
+
+  <RobotGame client:load />
+
+  <footer slot="footer" class="border-t border-border bg-[color-mix(in_oklch,var(--color-bg-secondary)_35%,transparent)]">
+    <div class="mx-auto flex w-full max-w-[90rem] flex-col items-center justify-between gap-2 px-5 py-5 text-center text-xs text-text-secondary sm:flex-row sm:text-left">
+      <p>
+        <strong class="font-bold text-text">{SITE_NAME}</strong> · Un laboratorio di programmazione a
+        blocchi per la didattica.
+      </p>
+      <p>
+        Tutto funziona nel browser, senza salvare dati.
+        <a
+          href={MAIN_SITE_URL}
+          class="ml-1 font-semibold text-accent underline decoration-accent/40 underline-offset-2 hover:text-accent-hover"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Sito principale
+        </a>
+      </p>
+    </div>
+  </footer>
+</BaseLayout>
