@@ -64,7 +64,7 @@ export const PRESETS: Preset[] = [
           {
             id: id(),
             type: 'repeat_until',
-            condition: { left: 'A', op: '=', right: { kind: 'number', value: 0 } },
+            condition: { left: 'A', op: '!=', right: { kind: 'number', value: 0 } },
             body: [
               {
                 id: id(),
@@ -108,7 +108,7 @@ export const PRESETS: Preset[] = [
           {
             id: id(),
             type: 'repeat_until',
-            condition: { left: 'A', op: '=', right: { kind: 'number', value: 0 } },
+            condition: { left: 'A', op: '!=', right: { kind: 'number', value: 0 } },
             body: [
               { id: id(), type: 'forward' },
               {
@@ -129,7 +129,7 @@ export const PRESETS: Preset[] = [
     id: 'bordo',
     label: 'Fino al bordo',
     description:
-      'Il robot legge la cella, avanza e ripete finché non raggiunge il bordo −1 della griglia.',
+      'Il robot legge la cella e avanza mentre A non è −1; si ferma sul bordo −1 della griglia.',
     build: () => {
       const id = makeIds('bordo-');
       return {
@@ -144,7 +144,7 @@ export const PRESETS: Preset[] = [
           {
             id: id(),
             type: 'repeat_until',
-            condition: { left: 'A', op: '=', right: { kind: 'number', value: -1 } },
+            condition: { left: 'A', op: '!=', right: { kind: 'number', value: -1 } },
             body: [{ id: id(), type: 'forward' }, { id: id(), type: 'read_a' }],
           },
         ],
@@ -177,7 +177,7 @@ export const PRESETS: Preset[] = [
           {
             id: id(),
             type: 'repeat_until',
-            condition: { left: 'A', op: '=', right: { kind: 'number', value: 0 } },
+            condition: { left: 'A', op: '!=', right: { kind: 'number', value: 0 } },
             body: [
               { id: id(), type: 'forward' },
               {
@@ -202,7 +202,7 @@ export const PRESETS: Preset[] = [
           {
             id: id(),
             type: 'repeat_until',
-            condition: { left: 'B', op: '=', right: { kind: 'number', value: 0 } },
+            condition: { left: 'B', op: '!=', right: { kind: 'number', value: 0 } },
             body: [
               { id: id(), type: 'forward' },
               {

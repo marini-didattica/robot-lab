@@ -133,9 +133,9 @@
       items: [
         {
           key: 'repeat_until',
-          label: 'Ripeti fino a che',
-          hint: 'Ripete i blocchi interni finché la condizione diventa vera.',
-          preview: 'A = 0',
+          label: 'Ripeti mentre',
+          hint: 'Ripete i blocchi interni mentre la condizione è vera; si ferma quando diventa falsa.',
+          preview: 'A ≠ 0',
         },
       ],
     },
@@ -616,7 +616,7 @@
     ondrop={(event) => handleBlockDrop(event, parentId, index)}
   >
     {#if block.type === 'repeat_until'}
-      <div class="block repeat-block tone-loop" role="group" aria-label="Blocco Ripeti fino a che">
+      <div class="block repeat-block tone-loop" role="group" aria-label="Blocco Ripeti mentre">
         <div class="repeat-header">
           <span
             class="drag-handle"
@@ -630,7 +630,7 @@
             <GripVertical size={15} strokeWidth={2.4} />
           </span>
           <span class="block-icon" aria-hidden="true"><Repeat size={16} strokeWidth={2.6} /></span>
-          <span class="repeat-title">Ripeti fino a che</span>
+          <span class="repeat-title">Ripeti mentre</span>
           <span class="inline-expr condition-expr">
             <select
               class="mini-select slot-select"

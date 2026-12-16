@@ -238,14 +238,14 @@ describe('conditions', () => {
   });
 });
 
-describe('repeat_until', () => {
-  test('skips the body when the condition is already true', () => {
+describe('repeat_until (while semantics)', () => {
+  test('skips the body when the condition is already false', () => {
     const events = run(
       [
         {
           id: 'loop',
           type: 'repeat_until',
-          condition: { left: 'A', op: '=', right: { kind: 'number', value: 0 } },
+          condition: { left: 'A', op: '!=', right: { kind: 'number', value: 0 } },
           body: [block('never', 'forward')],
         },
       ],
@@ -254,18 +254,38 @@ describe('repeat_until', () => {
     expect(events).toHaveLength(2);
     expect(events[0].kind).toBe('check');
     expect(events[0].blockId).toBe('loop');
-    expect(events[0].message).toContain('Sì');
+    expect(events[0].message).toContain('No');
     expect(last(events).state.robot).toEqual({ row: 0, col: 0, dir: 0 });
     expect(last(events).status).toBe('done');
   });
 
-  test('walks forward and stops on the -1 perimeter when the condition reads A = -1', () => {
+  test('runs the body while the condition is true', () => {
+    const events = run(
+      [
+        {
+          id: 'loop',
+          type: 'repeat_until',
+          condition: { left: 'A', op: '=', right: { kind: 'number', value: 0 } },
+          body: [{ id: 'noop', type: 'compute', target: 'A', op: '+', left: 'A', right: { kind: 'number', value: 0 } }],
+        },
+      ],
+      createEmptyGrid(4, 2),
+      undefined,
+    );
+    // A starts at 0 and stays 0, so the true condition keeps looping until the step limit.
+    expect(events[0].kind).toBe('check');
+    expect(events[0].message).toContain('Sì');
+    expect(events[1].blockId).toBe('noop');
+    expect(last(events).errorReason).toBe('step_limit');
+  });
+
+  test('walks forward while A is not -1 and stops on the -1 perimeter', () => {
     const program: Block[] = [
       { id: 'read', type: 'read_a' },
       {
         id: 'loop',
         type: 'repeat_until',
-        condition: { left: 'A', op: '=', right: { kind: 'number', value: -1 } },
+        condition: { left: 'A', op: '!=', right: { kind: 'number', value: -1 } },
         body: [block('f', 'forward'), { id: 'read2', type: 'read_a' }],
       },
     ];
@@ -277,14 +297,14 @@ describe('repeat_until', () => {
     expect(end.state.memory.A).toBe(-1);
   });
 
-  test('repeats the body until the condition becomes true', () => {
+  test('repeats the body while the condition stays true and exits when it becomes false', () => {
     const events = run(
       [
         { id: 'set', type: 'compute', target: 'A', op: 'set', left: 'A', right: { kind: 'number', value: 3 } },
         {
           id: 'loop',
           type: 'repeat_until',
-          condition: { left: 'A', op: '<=', right: { kind: 'number', value: 0 } },
+          condition: { left: 'A', op: '!=', right: { kind: 'number', value: 0 } },
           body: [
             block('f', 'forward'),
             {
@@ -308,18 +328,18 @@ describe('repeat_until', () => {
   });
 
   test('supports nested loops and conditions involving both slots', () => {
-    // Repeat outer while A != 2; inner loop decrements B from 2 to 0, then A goes up.
+    // Outer while A != 2; inner while B != 0 decrements B from 2 to 0, then A goes up.
     const program: Block[] = [
       {
         id: 'outer',
         type: 'repeat_until',
-        condition: { left: 'A', op: '=', right: { kind: 'number', value: 2 } },
+        condition: { left: 'A', op: '!=', right: { kind: 'number', value: 2 } },
         body: [
           { id: 'setb', type: 'compute', target: 'B', op: 'set', left: 'B', right: { kind: 'number', value: 2 } },
           {
             id: 'inner',
             type: 'repeat_until',
-            condition: { left: 'B', op: '=', right: { kind: 'number', value: 0 } },
+            condition: { left: 'B', op: '!=', right: { kind: 'number', value: 0 } },
             body: [
               {
                 id: 'decb',
@@ -354,7 +374,7 @@ describe('repeat_until', () => {
         {
           id: 'forever',
           type: 'repeat_until',
-          condition: { left: 'A', op: '=', right: { kind: 'number', value: 1 } },
+          condition: { left: 'A', op: '=', right: { kind: 'number', value: 0 } },
           body: [],
         },
       ],
@@ -373,7 +393,7 @@ describe('repeat_until', () => {
         {
           id: 'forever',
           type: 'repeat_until',
-          condition: { left: 'A', op: '=', right: { kind: 'number', value: 1 } },
+          condition: { left: 'A', op: '=', right: { kind: 'number', value: 0 } },
           body: [block('f', 'forward')],
         },
       ],

@@ -38,7 +38,7 @@ describe('block factories', () => {
     const repeat = createPaletteBlock('repeat_until', 'r');
     expect(repeat.type).toBe('repeat_until');
     if (repeat.type === 'repeat_until') {
-      expect(repeat.condition).toEqual({ left: 'A', op: '=', right: { kind: 'number', value: 0 } });
+      expect(repeat.condition).toEqual({ left: 'A', op: '!=', right: { kind: 'number', value: 0 } });
       expect(repeat.body).toEqual([]);
     }
     expect(createPaletteBlock('forward', 'f')).toEqual({ id: 'f', type: 'forward' });

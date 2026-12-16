@@ -35,7 +35,7 @@ export function makeId(prefix = 'b'): string {
 
 export const DEFAULT_REPEAT_CONDITION: Condition = {
   left: 'A',
-  op: '=',
+  op: '!=',
   right: { kind: 'number', value: 0 },
 };
 

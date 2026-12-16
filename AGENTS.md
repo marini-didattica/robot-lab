@@ -14,7 +14,7 @@ site intentionally ships one dark theme; there is no light theme or toggle.
   Tailwind CSS 4.
 - `src/lib/engine.ts` is the single source of truth for semantics: a pure
   generator interpreter (`runProgram`) yielding one event per action and per
-  `repeat_until` condition check. Keep it framework-free.
+  loop condition check. Keep it framework-free.
 - `src/lib/blocks.ts` holds immutable block-tree operations and palette
   factories; `src/lib/presets.ts` builds deterministic example grids/programs
   (deterministic ids keep SSR and hydration markup identical).
@@ -40,15 +40,17 @@ site intentionally ships one dark theme; there is no light theme or toggle.
 - `MemoryBubble.svelte` renders the cloud-shaped memory bubble over the robot;
   the robot overlay is `.robot-anchor` positioned by percentages over the grid,
   and `ResizeObserver` supplies the cell width for edge-aligned bubbles.
-- `Screensaver.svelte` is mounted by `BaseLayout` and has two modes:
-  - `entry`: the full-screen overlay is server-rendered visible on every page
-    load and acts as Robot Lab's entry page. A primary click/touch anywhere or
-    any non-modifier key dismisses it with a CRT power-off animation and moves
-    focus to `#main`. Only after hydration does the `is-ready` state reveal the
-    canvas scene (a short boot line covers the pre-hydration frame).
-  - `screensaver`: navbar buttons carrying `data-open-screensaver` reopen the
-    same overlay; here clicks make water splashes and `Esc`/the action button
-    closes it and restores focus to the trigger.
+- `Screensaver.svelte` is mounted by `BaseLayout` and renders one overlay that
+  is server-rendered visible on every page load as Robot Lab's entry page, and
+  is reopened identically by navbar buttons carrying `data-open-screensaver`.
+  There is no separate entry/screensaver mode: look, labels, hints and
+  interactions must stay identical in both cases (top-left `ACCESSO`,
+  `INVIO / Entra` action button, “clicca o premi un tasto per entrare” hint,
+  pointer cursor). A primary click/touch anywhere, any non-modifier key or the
+  action button dismisses it with a CRT power-off animation and restores focus
+  to the navbar trigger when reopened, otherwise to `#main`. Only after
+  hydration does the `is-ready` state reveal the canvas scene (a short boot line
+  covers the pre-hydration frame).
   The overlay is a fixed `role="dialog"` element, not a native `<dialog>`, so it
   can be in the SSR HTML without a flash. While open it sets `inert` on the
   other body branches (skipping the `<astro-island>` branch that contains the
@@ -56,9 +58,10 @@ site intentionally ships one dark theme; there is no light theme or toggle.
   `:has(.screensaver:not([hidden]))` fallback. It owns lifecycle, focus,
   reduced-motion handling, pointer events and the HTML HUD; the canvas work
   lives in `src/lib/screensaver.ts` and uses the `RippleField` simulation in
-  `src/lib/ripple.ts`. Fira Code is self-hosted in `public/fonts/`. Reduced
-  motion shows a single static frame, skips the entry/exit animations and
-  disables the water loop.
+  `src/lib/ripple.ts`. Pointer movement stirs the water; clicks do not splash,
+  they dismiss the overlay. Fira Code is self-hosted in `public/fonts/`.
+  Reduced motion shows a single static frame, skips the entry/exit animations
+  and disables the water loop.
 
 ## Rules
 
@@ -66,8 +69,12 @@ site intentionally ships one dark theme; there is no light theme or toggle.
   English.
 - The screensaver must keep working offline: no remote fonts, scripts or images,
   and the robot face is drawn as text on canvas rather than loaded as an asset.
-- `repeat_until` is a pre-test loop (Scratch semantics): check first, skip the
-  body if already true. Conditions may only reference slots `A`/`B` and numbers.
+- The loop block is a pre-test **while** loop (UI label `Ripeti mentre`; its
+  legacy internal type name is `repeat_until`): check the condition first,
+  execute the body while it is true, and exit when it becomes false. A
+  condition that is false from the start skips the body. Conditions may only
+  reference slots `A`/`B` and numbers. New loops default to `A ≠ 0`; presets use
+  `≠` conditions (`A ≠ 0`, `A ≠ -1`, `B ≠ 0`) to repeat until zero/the edge.
 - Keep values safe integers; the 600-step limit and moves past the `-1`
   perimeter are user-facing errors, not crashes. Crossing the editable grid's
   edge is valid: it lands on the perimeter (`BORDER_VALUE = -1`), which

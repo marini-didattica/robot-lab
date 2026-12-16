@@ -24,11 +24,11 @@ leaves the machine.
 - **Use memory** — `Leggi in A` / `Leggi in B` copy the number under the robot
   into a memory slot. `Calcola` assigns or updates a slot, e.g. `A = A + 1`,
   `B = A × 2`, `A = 0`.
-- **Loop with a condition** — `Ripeti fino a che <condizione>` checks a
-  comparison that can only involve `A`, `B` and numbers (`A = 0`, `A < B`,
-  `B ≥ 5`, …). It works like Scratch's *repeat until*: if the condition is
-  true the body is skipped; while it is false the nested blocks run and the
-  condition is checked again.
+- **Loop with a condition** — `Ripeti mentre <condizione>` is a pre-test
+  *while* loop on a comparison that can only involve `A`, `B` and numbers
+  (`A ≠ 0`, `A < B`, `B ≥ 5`, …): while the condition is true the nested blocks
+  run and the condition is checked again; when it becomes false the loop exits
+  (and a condition that is false from the start skips the body).
 - **Watch the robot think** — the robot's memory lives in a cloud-shaped
   thought bubble attached to its head. Values pop when they change.
 - **Control execution** — run/pause, advance one step at a time, reset, and
@@ -42,9 +42,10 @@ leaves the machine.
 - **Enter through the terminal entry page** — every visit opens on the
   full-screen CRT-style ASCII scene: code tokens and glyph columns rain behind
   a reactive robot face, while moving the pointer sends water ripples through
-  the characters. Click or tap anywhere, or press any key, to reveal Robot Lab;
-  the navbar's *Salvaschermo* button still reopens it later, with `Esc` or
-  *Esci* to return to the game. Reduced-motion preferences show a static frame.
+  the characters. Click or tap anywhere, press any key, or use the *INVIO
+  Entra* button to reveal Robot Lab. The navbar's *Salvaschermo* button reopens
+  exactly the same screen later; the same gesture returns to the game.
+  Reduced-motion preferences show a static frame.
 
 ## Language reference
 
@@ -54,13 +55,13 @@ leaves the machine.
 | `Sinistra` / `Destra` (left / right) | Rotate 90° counter-clockwise / clockwise. |
 | `Leggi in A` / `Leggi in B` (read_a / read_b) | Copy the current cell's number into slot `A` or `B`; on the perimeter this reads `-1`. |
 | `Calcola` | `target = left op right`, where `target` and `left` are slots, `op` is `=`, `+`, `−`, `×`, and `right` is a number or a slot. `=` assigns, e.g. `A = 0`; arithmetic reads both operands before writing the target. |
-| `Ripeti fino a che ...` (repeat_until) | Pre-test loop with a condition on `A`/`B` and numbers only. |
+| `Ripeti mentre ...` (`repeat_until` in code) | Pre-test while loop: runs the body while the condition on `A`/`B` and numbers is true and exits as soon as it is false. |
 
 Initial state: robot at the top-left editable cell (row 0, column 0 in engine
 coordinates), facing east; `A = 0`, `B = 0`. The visible board is
 `(cols + 2) × (rows + 2)`: robot coordinates run from `-1` to `rows` / `cols`,
 and any coordinate on `-1` or on `rows` / `cols` is a non-editable perimeter cell
-whose value is `-1`. A loop such as `Leggi in A` → `Ripeti fino a che A = -1` →
+whose value is `-1`. A loop such as `Leggi in A` → `Ripeti mentre A ≠ -1` →
 (`Avanti`, `Leggi in A`) therefore stops on the edge. The interpreter stops
 after 600 steps to catch infinite loops, and numbers are kept as safe integers.
 Editable grid cells accept integers from −999 to 999; block operands clamp to

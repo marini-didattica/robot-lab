@@ -820,8 +820,8 @@
               <span>Modifica uno slot con un’operazione: per esempio <code>A = A + 1</code>, <code>B = B − 1</code>, <code>A = A × 2</code> oppure <code>A = 0</code>. Puoi usare un numero o l’altro slot.</span>
             </li>
             <li>
-              <span class="guide-chip tone-loop">Ripeti fino a che</span>
-              <span>Controlla la condizione: se è <strong>falsa</strong> esegue i blocchi interni e ricontrolla; se è <strong>vera</strong> esce dal ciclo e prosegue. La condizione può usare solo A, B e numeri, per esempio <code>A = 0</code>, <code>A &lt; B</code>, <code>B ≥ 5</code>.</span>
+              <span class="guide-chip tone-loop">Ripeti mentre</span>
+              <span>Controlla la condizione: se è <strong>vera</strong> esegue i blocchi interni e ricontrolla; se è <strong>falsa</strong> esce dal ciclo e prosegue. La condizione può usare solo A, B e numeri, per esempio <code>A ≠ 0</code>, <code>A &lt; B</code>, <code>B ≥ 5</code>.</span>
             </li>
           </ul>
         </section>
@@ -829,10 +829,10 @@
         <section class="guide-callout" aria-label="Da ricordare">
           <strong>Da ricordare</strong>
           <p>
-            All’inizio la memoria vale <code>A = 0</code> e <code>B = 0</code>. Un ciclo
-            <em>Ripeti fino a che A = 0</em> viene saltato se A vale già 0: la condizione viene
-            controllata <strong>prima</strong> del corpo. Per camminare fino al bordo scrivi
-            <code>Leggi in A</code>, poi <em>Ripeti fino a che A = −1</em> con dentro
+            All’inizio la memoria vale <code>A = 0</code> e <code>B = 0</code>. Il ciclo
+            <em>Ripeti mentre</em> controlla la condizione <strong>prima</strong> del corpo: se è
+            falsa lo salta, se è vera esegue i blocchi e ricontrolla. Per camminare fino al bordo
+            scrivi <code>Leggi in A</code>, poi <em>Ripeti mentre A ≠ −1</em> con dentro
             <code>Avanti</code> e <code>Leggi in A</code>. Se il programma supera 600 passi viene
             interrotto per evitare cicli infiniti.
           </p>

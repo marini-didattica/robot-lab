@@ -60,6 +60,11 @@ export interface ComputeBlock {
   right: Operand;
 }
 
+/**
+ * While-style loop. The legacy `repeat_until` type name is kept for the block
+ * tree helpers, but its semantics are pre-test `while (condition) { body }`:
+ * the body runs while the condition is true and is skipped when it is false.
+ */
 export interface RepeatBlock {
   id: string;
   type: 'repeat_until';
@@ -298,8 +303,8 @@ function checkMessage(condition: Condition, memory: Memory, conditionMet: boolea
     values.push(`${condition.right.slot} = ${formatNumber(memory[condition.right.slot])}`);
   }
   const verdict = conditionMet ? 'Sì' : 'No';
-  const consequence = conditionMet ? 'esco dal ciclo.' : 'eseguo i blocchi.';
-  return `Ripeti fino a che ${formatCondition(condition)}? ${verdict} (${values.join(', ')}): ${consequence}`;
+  const consequence = conditionMet ? 'eseguo i blocchi.' : 'esco dal ciclo.';
+  return `Ripeti mentre ${formatCondition(condition)}? ${verdict} (${values.join(', ')}): ${consequence}`;
 }
 
 interface ExecContext {
@@ -426,7 +431,7 @@ function* execBlocks(
           status: 'running',
           message: checkMessage(block.condition, state.memory, conditionMet),
         };
-        if (conditionMet) break;
+        if (!conditionMet) break;
         yield* execBlocks(block.body, state, context);
         if (context.halted) return;
       }

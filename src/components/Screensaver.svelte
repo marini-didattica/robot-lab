@@ -2,8 +2,6 @@
   import { onMount, tick } from 'svelte';
   import { ScreensaverScene, type RobotRect } from '@/lib/screensaver';
 
-  type OverlayMode = 'entry' | 'screensaver';
-
   let overlayEl: HTMLDivElement | undefined = $state();
   let screenEl: HTMLDivElement | undefined = $state();
   let canvasEl: HTMLCanvasElement | undefined = $state();
@@ -11,7 +9,7 @@
   let actionButton: HTMLButtonElement | undefined = $state();
 
   // The overlay is server-rendered visible as the entry page for Robot Lab.
-  let mode = $state<OverlayMode>('entry');
+  // The navbar button reopens this same overlay, with the same look and behaviour.
   let visible = $state(true);
   let ready = $state(false);
   let closing = $state(false);
@@ -156,7 +154,6 @@
     if (opened || closing) return;
 
     returnFocus = trigger;
-    mode = 'screensaver';
     ready = false;
     closing = false;
     visible = true;
@@ -168,7 +165,7 @@
     activateOverlay();
   }
 
-  function dismissOverlay(kind: 'enter' | 'close') {
+  function dismissOverlay() {
     if (!opened || closing) return;
 
     closing = true;
@@ -194,7 +191,7 @@
         clockTimer = null;
       }
 
-      const focusTarget = kind === 'enter' ? document.getElementById('main') : returnFocus;
+      const focusTarget = returnFocus ?? document.getElementById('main');
       returnFocus = null;
 
       await tick();
@@ -214,19 +211,7 @@
   }
 
   function enterSite() {
-    dismissOverlay('enter');
-  }
-
-  function closeScreensaver() {
-    dismissOverlay('close');
-  }
-
-  function handleActionButton() {
-    if (mode === 'entry') {
-      enterSite();
-    } else {
-      closeScreensaver();
-    }
+    dismissOverlay();
   }
 
   // ---------------------------------------------------------------- pointer
@@ -272,26 +257,12 @@
 
     updateSpotlight(point.x, point.y);
 
-    const target = event.target;
-    const onButton = target instanceof Element && target.closest('button');
-    const wasSeen = pointer.seen;
-    const dx = wasSeen ? point.x - pointer.x : 0;
-    const dy = wasSeen ? point.y - pointer.y : 0;
-
     pointer.x = point.x;
     pointer.y = point.y;
     pointer.seen = true;
 
-    // On the entry page any primary click or touch enters the game.
-    if (mode === 'entry') {
-      if (event.button === 0) enterSite();
-      return;
-    }
-
-    if (prefersReduced || onButton) return;
-
-    scene?.stir(point.x, point.y, dx, dy);
-    scene?.splash(point.x, point.y);
+    // Any primary click or touch enters the game / dismisses the overlay.
+    if (event.button === 0) enterSite();
   }
 
   function handlePointerLeave() {
@@ -301,32 +272,17 @@
   function handleKeydown(event: KeyboardEvent) {
     if (!opened || closing || event.isComposing) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-
-    if (mode === 'entry') {
-      if (
-        event.key === 'Shift' ||
-        event.key === 'Control' ||
-        event.key === 'Alt' ||
-        event.key === 'Meta'
-      ) {
-        return;
-      }
-
-      event.preventDefault();
-      enterSite();
+    if (
+      event.key === 'Shift' ||
+      event.key === 'Control' ||
+      event.key === 'Alt' ||
+      event.key === 'Meta'
+    ) {
       return;
     }
 
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      closeScreensaver();
-      return;
-    }
-
-    if (event.key === 'Tab') {
-      event.preventDefault();
-      actionButton?.focus({ preventScroll: true });
-    }
+    event.preventDefault();
+    enterSite();
   }
 
   // -------------------------------------------------------------- lifecycle
@@ -389,7 +345,6 @@
 <div
   bind:this={overlayEl}
   class="screensaver"
-  class:mode-entry={mode === 'entry'}
   class:is-ready={ready}
   class:is-leaving={closing}
   hidden={!visible}
@@ -411,18 +366,18 @@
         <span class="led" aria-hidden="true"></span>
         <span class="brand-name">ROBOT-LAB</span>
         <span class="brand-sep" aria-hidden="true">//</span>
-        <span class="brand-sub">{mode === 'entry' ? 'ACCESSO' : 'SALVASCHERMO'}</span>
+        <span class="brand-sub">ACCESSO</span>
       </div>
       <button
         bind:this={actionButton}
         class="close-btn"
         type="button"
-        onclick={handleActionButton}
-        aria-label={mode === 'entry' ? 'Entra in Robot Lab' : 'Chiudi il salvaschermo'}
-        title={mode === 'entry' ? 'Entra in Robot Lab' : 'Chiudi il salvaschermo'}
+        onclick={enterSite}
+        aria-label="Entra in Robot Lab"
+        title="Entra in Robot Lab"
       >
-        <span class="key" aria-hidden="true">{mode === 'entry' ? 'INVIO' : 'ESC'}</span>
-        <span>{mode === 'entry' ? 'Entra' : 'Esci'}</span>
+        <span class="key" aria-hidden="true">INVIO</span>
+        <span>Entra</span>
       </button>
     </header>
 
@@ -454,26 +409,14 @@
       <p class="hint" id="screensaver-hint">
         <span class="hint-mark" aria-hidden="true">//</span>
         {#if prefersReduced}
-          {#if mode === 'entry'}
-            <span class="hint-desktop">animazione ridotta · clicca o premi un tasto per entrare</span>
-            <span class="hint-touch">tocca per entrare</span>
-          {:else}
-            <span class="hint-desktop">animazione ridotta attiva · premi ESC per uscire</span>
-            <span class="hint-touch">animazione ridotta attiva</span>
-          {/if}
-        {:else if mode === 'entry'}
+          <span class="hint-desktop">animazione ridotta · clicca o premi un tasto per entrare</span>
+          <span class="hint-touch">tocca per entrare</span>
+        {:else}
           <span class="hint-desktop"
             ><span class="hint-primary">clicca o premi un tasto per entrare</span
             ><span class="hint-extra">{' · '}muovi il mouse per increspare l'acqua</span></span
           >
           <span class="hint-touch">tocca per entrare</span>
-        {:else}
-          <span class="hint-desktop"
-            >muovi il mouse per increspare l'acqua<span class="hint-extra">{' · '}clic per un'onda</span></span
-          >
-          <span class="hint-touch"
-            >trascina per increspare l'acqua<span class="hint-extra">{' · '}tocca per un'onda</span></span
-          >
         {/if}
       </p>
       <p class="clock">
@@ -501,10 +444,6 @@
 
   .screensaver[hidden] {
     display: none;
-  }
-
-  .screensaver.mode-entry .screen {
-    cursor: pointer;
   }
 
   .screensaver:not(.is-ready) .screen > * {
@@ -547,7 +486,7 @@
     height: 100%;
     overflow: hidden;
     touch-action: none;
-    cursor: crosshair;
+    cursor: pointer;
     user-select: none;
     -webkit-user-select: none;
     color: var(--scr-text);
@@ -718,10 +657,13 @@
     align-items: center;
     gap: 0.6rem;
     padding: 0.42rem 0.72rem;
-    border: 1px solid rgba(121, 245, 220, 0.28);
+    border: 1px solid rgba(121, 245, 220, 0.56);
     border-radius: 8px;
-    background: rgba(4, 24, 21, 0.52);
+    background: rgba(103, 255, 222, 0.1);
     color: rgba(224, 255, 247, 0.92);
+    box-shadow:
+      0 0 28px -10px rgba(104, 245, 214, 0.65),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
     font-family: inherit;
     font-size: clamp(0.62rem, 0.78vw, 0.72rem);
     font-weight: 700;
@@ -739,28 +681,17 @@
   }
 
   .close-btn:hover {
-    border-color: rgba(121, 245, 220, 0.62);
-    background: rgba(103, 255, 222, 0.12);
+    border-color: rgba(160, 255, 234, 0.85);
+    background: rgba(103, 255, 222, 0.17);
     color: #ffffff;
-    box-shadow: 0 0 24px rgba(100, 255, 220, 0.16);
-  }
-
-  .close-btn:focus-visible {
-    outline: 2px solid var(--scr-amber);
-    outline-offset: 3px;
-  }
-
-  .screensaver.mode-entry .close-btn {
-    border-color: rgba(121, 245, 220, 0.56);
-    background: rgba(103, 255, 222, 0.1);
     box-shadow:
       0 0 28px -10px rgba(104, 245, 214, 0.65),
       inset 0 1px 0 rgba(255, 255, 255, 0.05);
   }
 
-  .screensaver.mode-entry .close-btn:hover {
-    border-color: rgba(160, 255, 234, 0.85);
-    background: rgba(103, 255, 222, 0.17);
+  .close-btn:focus-visible {
+    outline: 2px solid var(--scr-amber);
+    outline-offset: 3px;
   }
 
   .key {
