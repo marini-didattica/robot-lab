@@ -25,11 +25,19 @@ repeats blocks until a memory condition is true. The visual language follows
 - `MemoryBubble.svelte` renders the cloud-shaped memory bubble over the robot;
   the robot overlay is `.robot-anchor` positioned by percentages over the grid,
   and `ResizeObserver` supplies the cell width for edge-aligned bubbles.
+- `Screensaver.svelte` is a native modal `<dialog>` mounted by `BaseLayout` and
+  opened by navbar buttons carrying `data-open-screensaver`. It owns lifecycle,
+  focus, reduced-motion handling, pointer events and the HTML HUD; the canvas
+  work lives in `src/lib/screensaver.ts` and uses the `RippleField` simulation
+  in `src/lib/ripple.ts`. Fira Code is self-hosted in `public/fonts/`.
+  Reduced motion shows a single static frame and disables the water loop.
 
 ## Rules
 
 - UI copy is Italian (`tu` form, clear and short); code, comments and tests are
   English.
+- The screensaver must keep working offline: no remote fonts, scripts or images,
+  and the robot face is drawn as text on canvas rather than loaded as an asset.
 - `repeat_until` is a pre-test loop (Scratch semantics): check first, skip the
   body if already true. Conditions may only reference slots `A`/`B` and numbers.
 - Keep values safe integers; out-of-bounds moves and the 600-step limit are

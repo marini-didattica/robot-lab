@@ -35,6 +35,11 @@ the machine.
 - **Read the guide** — the *Come si gioca* dialog summarises the rules and every
   block; the UI is in Italian and supports light/dark themes and reduced-motion
   preferences.
+- **Open the terminal screensaver** — *Salvaschermo* in the navbar opens a
+  full-screen CRT-style ASCII scene: code tokens and glyph columns rain behind
+  a reactive robot face, while moving or clicking the pointer sends water
+  ripples through the characters. `Esc` or *Esci* closes it; reduced-motion
+  preferences show a static frame.
 
 ## Language reference
 
@@ -75,11 +80,15 @@ src/
     blocks.ts       immutable block-tree operations (insert, move, update, …)
     blocks.test.ts
     presets.ts      example grids + programs
+    ripple.ts       water-field wave simulation for the screensaver
+    ripple.test.ts
+    screensaver.ts  canvas scene: ASCII rain, tokens and robot art
   components/
     RobotGame.svelte       game state, grid editor, transport controls, guide
     BlockWorkspace.svelte  palette, recursive block editor, drag & drop
     MemoryBubble.svelte    cloud thought bubble with slots A and B
     RobotSprite.svelte     top-down SVG robot
+    Screensaver.svelte     full-screen terminal screensaver dialog and HUD
     Navbar.astro, ThemeToggle.svelte
   layouts/BaseLayout.astro
   pages/index.astro
@@ -107,4 +116,6 @@ custom domain (and its DNS record) in Cloudflare once the first deployment is
 live; until then the `*.pages.dev` hostname works.
 
 The Inter variable font in `public/fonts/` is distributed under the SIL Open
-Font License (`public/fonts/OFL.txt`).
+Font License (`public/fonts/OFL.txt`). Fira Code, used by the terminal
+screensaver and its navbar button, is distributed under the SIL Open Font
+License (`public/fonts/FiraCode-OFL.txt`).
