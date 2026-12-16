@@ -1,47 +1,49 @@
-/* Design tokens for Robot Lab (OKLCH). */
+/* Design tokens for Robot Lab — terminal lab theme matching the screensaver. */
 
 :root {
-  --color-neutral-50: oklch(98% 0 0);
-  --color-neutral-100: oklch(96% 0 0);
-  --color-neutral-200: oklch(92% 0 0);
-  --color-neutral-300: oklch(86% 0 0);
-  --color-neutral-400: oklch(72% 0 0);
-  --color-neutral-500: oklch(58% 0 0);
-  --color-neutral-600: oklch(44% 0 0);
-  --color-neutral-700: oklch(36% 0 0);
-  --color-neutral-800: oklch(26% 0 0);
-  --color-neutral-900: oklch(18% 0 0);
-  --color-neutral-950: oklch(10% 0 0);
+  color-scheme: dark;
 
-  --color-bg: oklch(97.6% 0.007 240);
-  --color-bg-secondary: oklch(94.4% 0.013 240);
-  --color-surface: oklch(100% 0 0 / 0.94);
-  --color-surface-solid: oklch(100% 0 0);
-  --color-surface-muted: oklch(96.5% 0.01 240);
+  --color-neutral-50: #e8fff9;
+  --color-neutral-100: #ccf7ec;
+  --color-neutral-200: #a3e8db;
+  --color-neutral-300: #77cfc2;
+  --color-neutral-400: #52aca0;
+  --color-neutral-500: #36877d;
+  --color-neutral-600: #25675f;
+  --color-neutral-700: #184a44;
+  --color-neutral-800: #0d302c;
+  --color-neutral-900: #061d1a;
+  --color-neutral-950: #020b0a;
 
-  --color-text: oklch(21% 0.03 255);
-  --color-text-secondary: oklch(46% 0.025 252);
-  --color-text-inverse: oklch(98% 0.005 240);
-  --color-ink: oklch(24% 0.035 255);
+  --color-bg: #020908;
+  --color-bg-secondary: #041614;
+  --color-surface: rgba(5, 23, 21, 0.8);
+  --color-surface-solid: #051917;
+  --color-surface-muted: #08231f;
 
-  --color-border: oklch(90% 0.012 245);
-  --color-border-secondary: oklch(83% 0.018 245);
+  --color-text: #e4fff8;
+  --color-text-secondary: #98cfc3;
+  --color-text-inverse: #02110e;
+  --color-ink: #dcfff6;
 
-  --color-accent: oklch(47.5% 0.155 238);
-  --color-accent-hover: oklch(40% 0.135 240);
-  --color-accent-soft: oklch(94% 0.03 235);
-  --color-accent-contrast: oklch(99% 0.005 235);
+  --color-border: rgba(112, 235, 209, 0.15);
+  --color-border-secondary: rgba(112, 235, 209, 0.3);
 
-  --color-success: oklch(60% 0.15 155);
-  --color-success-soft: oklch(94% 0.04 155);
-  --color-warning: oklch(72% 0.15 75);
-  --color-warning-soft: oklch(96% 0.045 85);
-  --color-error: oklch(58% 0.21 25);
-  --color-error-soft: oklch(95% 0.035 25);
-  --color-info: oklch(62% 0.15 250);
+  --color-accent: #68f5d6;
+  --color-accent-hover: #93ffea;
+  --color-accent-soft: #0b2c28;
+  --color-accent-contrast: #021713;
+
+  --color-success: #82ffa6;
+  --color-success-soft: #08281a;
+  --color-warning: #ffd27a;
+  --color-warning-soft: #2a2008;
+  --color-error: #ff7d8a;
+  --color-error-soft: #2d1015;
+  --color-info: #6fe8ff;
 
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', Menlo, Consolas, monospace;
+  --font-mono: 'Fira Code', ui-monospace, 'SFMono-Regular', 'Cascadia Code', Menlo, Consolas, monospace;
   --font-code: 'Fira Code', ui-monospace, 'SFMono-Regular', 'Cascadia Code', Menlo, Consolas, monospace;
 
   --space-xs: 0.25rem;
@@ -60,10 +62,14 @@
   --radius-3xl: 1.25rem;
   --radius-full: 9999px;
 
-  --shadow-sm: 0 1px 2px 0 oklch(0% 0 0 / 0.05);
-  --shadow-md: 0 4px 8px -2px oklch(0% 0 0 / 0.08), 0 2px 4px -2px oklch(0% 0 0 / 0.06);
-  --shadow-lg: 0 12px 24px -6px oklch(0% 0 0 / 0.1), 0 4px 8px -4px oklch(0% 0 0 / 0.07);
-  --shadow-xl: 0 24px 44px -12px oklch(0% 0 0 / 0.16), 0 8px 16px -8px oklch(0% 0 0 / 0.08);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-md: 0 6px 14px -6px rgb(0 0 0 / 0.5);
+  --shadow-lg:
+    0 24px 50px -24px rgb(0 0 0 / 0.85),
+    0 0 46px -30px rgb(104 245 214 / 0.3);
+  --shadow-xl:
+    0 32px 84px -24px rgb(0 0 0 / 0.9),
+    0 0 0 1px rgb(104 245 214 / 0.06);
 
   --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-base: 220ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -78,65 +84,41 @@
   --z-tooltip: 70;
 
   --nav-height: 4rem;
-  --card-radius: var(--radius-2xl);
-  --button-radius: 0.625rem;
+  --card-radius: 1.05rem;
+  --button-radius: 0.55rem;
   --input-radius: 0.5rem;
 
   /* Robot lab specific */
-  --stage-dot: oklch(65% 0.11 235 / 0.24);
-  --stage-bg: oklch(96.8% 0.018 235);
-  --stage-glow: oklch(85% 0.06 235 / 0.45);
-  --tile-bg: oklch(100% 0 0);
-  --tile-border: oklch(88% 0.018 245);
-  --tile-robot-bg: oklch(94.5% 0.045 235);
-  --tile-robot-border: oklch(64% 0.14 235);
-  --bubble-bg: oklch(100% 0 0);
-  --bubble-border: oklch(25% 0.035 255);
-  --bubble-text: oklch(21% 0.03 255);
+  --stage-dot: rgb(120 247 223 / 0.16);
+  --stage-bg: #031514;
+  --stage-glow: rgb(37 138 119 / 0.28);
+  --tile-bg: #051b19;
+  --tile-border: #123c36;
+  --tile-robot-bg: #0a302b;
+  --tile-robot-border: #69f5d5;
+  --bubble-bg: #041b18;
+  --bubble-border: #6ff5d6;
+  --bubble-text: #e4fff8;
   --step-ms: 500ms;
-}
 
-.dark {
-  --color-bg: oklch(16.5% 0.02 258);
-  --color-bg-secondary: oklch(20.5% 0.024 258);
-  --color-surface: oklch(22% 0.027 258 / 0.94);
-  --color-surface-solid: oklch(22% 0.027 258);
-  --color-surface-muted: oklch(25% 0.028 258);
+  /* Block tones shared by editor, palette and guide */
+  --tone-move-bg: #06212d;
+  --tone-move-accent: #53ddf5;
+  --tone-move-border: #1b5f70;
+  --tone-move-ink: #d7f9ff;
 
-  --color-text: oklch(96% 0.008 250);
-  --color-text-secondary: oklch(73% 0.02 250);
-  --color-text-inverse: oklch(17% 0.02 258);
-  --color-ink: oklch(92% 0.025 240);
+  --tone-read-bg: #281d07;
+  --tone-read-accent: #ffcb66;
+  --tone-read-border: #786020;
+  --tone-read-ink: #ffedc4;
 
-  --color-border: oklch(29% 0.028 255);
-  --color-border-secondary: oklch(37% 0.03 255);
+  --tone-compute-bg: #1a1432;
+  --tone-compute-accent: #b7a0ff;
+  --tone-compute-border: #514185;
+  --tone-compute-ink: #eee7ff;
 
-  --color-accent: oklch(72% 0.14 232);
-  --color-accent-hover: oklch(80% 0.12 232);
-  --color-accent-soft: oklch(29% 0.055 240);
-  --color-accent-contrast: oklch(16% 0.03 250);
-
-  --color-success: oklch(72% 0.14 155);
-  --color-success-soft: oklch(27% 0.045 155);
-  --color-warning: oklch(80% 0.14 80);
-  --color-warning-soft: oklch(28% 0.045 80);
-  --color-error: oklch(72% 0.17 25);
-  --color-error-soft: oklch(27% 0.055 25);
-  --color-info: oklch(74% 0.13 250);
-
-  --shadow-sm: 0 1px 2px 0 oklch(0% 0 0 / 0.45);
-  --shadow-md: 0 4px 10px -1px oklch(0% 0 0 / 0.5), 0 2px 4px -2px oklch(0% 0 0 / 0.4);
-  --shadow-lg: 0 12px 24px -4px oklch(0% 0 0 / 0.55), 0 4px 8px -4px oklch(0% 0 0 / 0.45);
-  --shadow-xl: 0 24px 44px -10px oklch(0% 0 0 / 0.6), 0 8px 16px -8px oklch(0% 0 0 / 0.5);
-
-  --stage-dot: oklch(70% 0.09 235 / 0.18);
-  --stage-bg: oklch(19.5% 0.028 252);
-  --stage-glow: oklch(35% 0.07 240 / 0.5);
-  --tile-bg: oklch(26% 0.03 255);
-  --tile-border: oklch(34% 0.03 255);
-  --tile-robot-bg: oklch(32% 0.06 240);
-  --tile-robot-border: oklch(72% 0.13 232);
-  --bubble-bg: oklch(97% 0.008 240);
-  --bubble-border: oklch(24% 0.035 255);
-  --bubble-text: oklch(21% 0.03 255);
+  --tone-loop-bg: #06251a;
+  --tone-loop-accent: #70f29c;
+  --tone-loop-border: #1f6547;
+  --tone-loop-ink: #d7ffe3;
 }

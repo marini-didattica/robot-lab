@@ -2,8 +2,11 @@
 
 Robot Lab is a small browser-only block-programming game: a robot moves on a
 numbered grid, reads cells into memory slots `A`/`B`, performs arithmetic and
-repeats blocks until a memory condition is true. The visual language follows
-`../marini-didattica.github.io` (Inter, OKLCH cyan tokens, light/dark themes).
+repeats blocks until a memory condition is true. Its visual language is a dark
+phosphor-terminal lab matching the screensaver: near-black teal backdrop with
+subtle dot grid and scanlines, `#68f5d6` mint accents, amber `#ffd27a` and
+green `#82ffa6` highlights, Fira Code for UI/labels and Inter for prose. The
+site intentionally ships one dark theme; there is no light theme or toggle.
 
 ## Architecture
 
@@ -42,8 +45,13 @@ repeats blocks until a memory condition is true. The visual language follows
   body if already true. Conditions may only reference slots `A`/`B` and numbers.
 - Keep values safe integers; out-of-bounds moves and the 600-step limit are
   user-facing errors, not crashes.
-- Blocks live on a light pastel palette in both color schemes so their text
-  always stays dark and readable.
+- Blocks use four dark tinted terminal tones (move/cyan, read/amber,
+  compute/violet, loop/green) with light ink so every palette item, workspace
+  block and guide chip stays readable. Shared tone tokens live in
+  `src/styles/variables.css` (`--tone-*`).
+- The site backdrop (`.site-backdrop` in `BaseLayout.astro`) provides the
+  fixed CRT glow, dot grid and scanlines. Keep it behind content (`z-index: 0`)
+  and leave dialogs in the top layer.
 - Run `bun test`, `bun run check` and `bun run build` after changes.
 - Do not add backend calls or external assets: the game must work offline and
   keep all state in the browser.

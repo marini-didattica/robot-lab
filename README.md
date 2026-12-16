@@ -5,8 +5,10 @@ program a small robot with snap-together blocks, and watch its two memory slots
 (`A` and `B`) change inside a thought bubble above its head.
 
 Built with [Astro](https://astro.build) + Svelte 5 islands + Tailwind CSS 4.
-Everything runs locally in the browser: there is no backend and no data leaves
-the machine.
+The whole site wears the same dark phosphor-terminal look as its screensaver:
+Fira Code UI labels, mint and amber accents, CRT scanlines and tinted block
+tones. Everything runs locally in the browser: there is no backend and no data
+leaves the machine.
 
 ## What you can do
 
@@ -33,8 +35,8 @@ the machine.
 - **Start from examples** — *Da zero*, *Somma fino a zero*, *Conto alla
   rovescia*, and *Percorso a L* are ready-made grids and programs.
 - **Read the guide** — the *Come si gioca* dialog summarises the rules and every
-  block; the UI is in Italian and supports light/dark themes and reduced-motion
-  preferences.
+  block; the UI is in Italian, uses a single dark terminal theme, and supports
+  reduced-motion preferences.
 - **Open the terminal screensaver** — *Salvaschermo* in the navbar opens a
   full-screen CRT-style ASCII scene: code tokens and glyph columns rain behind
   a reactive robot face, while moving or clicking the pointer sends water
@@ -89,10 +91,10 @@ src/
     MemoryBubble.svelte    cloud thought bubble with slots A and B
     RobotSprite.svelte     top-down SVG robot
     Screensaver.svelte     full-screen terminal screensaver dialog and HUD
-    Navbar.astro, ThemeToggle.svelte
+    Navbar.astro           terminal header, guide and screensaver buttons
   layouts/BaseLayout.astro
   pages/index.astro
-  styles/                  OKLCH tokens, Inter, light/dark themes
+  styles/                  terminal-lab tokens, backdrop, CRT utilities
 public/
   favicon.svg, fonts/, _headers
 ```

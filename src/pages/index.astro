@@ -10,23 +10,126 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 
   <RobotGame client:load />
 
-  <footer slot="footer" class="border-t border-border bg-[color-mix(in_oklch,var(--color-bg-secondary)_35%,transparent)]">
-    <div class="mx-auto flex w-full max-w-[90rem] flex-col items-center justify-between gap-2 px-5 py-5 text-center text-xs text-text-secondary sm:flex-row sm:text-left">
+  <footer slot="footer" class="site-footer">
+    <div class="site-footer-inner">
       <p>
-        <strong class="font-bold text-text">{SITE_NAME}</strong> · Un laboratorio di programmazione a
-        blocchi per la didattica.
+        <strong class="footer-brand">{SITE_NAME}</strong>
+        <span class="footer-sep" aria-hidden="true">//</span>
+        Un laboratorio di programmazione a blocchi per la didattica.
       </p>
-      <p>
+      <p class="footer-meta">
+        <span class="footer-led" aria-hidden="true"></span>
         Tutto funziona nel browser, senza salvare dati.
-        <a
-          href={MAIN_SITE_URL}
-          class="ml-1 font-semibold text-accent underline decoration-accent/40 underline-offset-2 hover:text-accent-hover"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
+        <a href={MAIN_SITE_URL} target="_blank" rel="noopener noreferrer">
           Sito principale
+          <span aria-hidden="true">↗</span>
         </a>
       </p>
     </div>
   </footer>
 </BaseLayout>
+
+<style>
+  .site-footer {
+    position: relative;
+    border-top: 1px solid var(--color-border);
+    background: linear-gradient(180deg, rgb(3 16 14 / 0.45), rgb(1 7 6 / 0.88));
+    color: var(--color-text-secondary);
+    font-family: var(--font-code);
+    font-size: 0.68rem;
+    letter-spacing: 0.025em;
+    line-height: 1.6;
+  }
+
+  .site-footer::before {
+    position: absolute;
+    top: -1px;
+    right: 0;
+    left: 0;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklch, var(--color-accent) 32%, transparent),
+      transparent
+    );
+    content: '';
+  }
+
+  .site-footer-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    width: 100%;
+    max-width: 90rem;
+    margin: 0 auto;
+    padding: 1.15rem 1.25rem 1.3rem;
+    text-align: center;
+  }
+
+  .site-footer p {
+    margin: 0;
+  }
+
+  .footer-brand {
+    color: #d8fff5;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .footer-sep {
+    margin: 0 0.3rem;
+    color: color-mix(in oklch, var(--color-accent) 45%, transparent);
+  }
+
+  .footer-meta {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.35rem 0.5rem;
+  }
+
+  .footer-led {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: var(--color-success);
+    box-shadow: 0 0 9px color-mix(in oklch, var(--color-success) 75%, transparent);
+  }
+
+  .site-footer a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: 0.25rem;
+    color: var(--color-accent);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklch, var(--color-accent) 35%, transparent);
+    text-underline-offset: 3px;
+    transition:
+      color var(--transition-fast),
+      text-decoration-color var(--transition-fast);
+  }
+
+  .site-footer a:hover {
+    color: var(--color-accent-hover);
+    text-decoration-color: var(--color-accent-hover);
+  }
+
+  @media (min-width: 640px) {
+    .site-footer-inner {
+      flex-direction: row;
+      align-items: center;
+      gap: 1rem;
+      text-align: left;
+    }
+
+    .footer-meta {
+      justify-content: flex-end;
+    }
+  }
+</style>

@@ -70,14 +70,15 @@
 
 <style>
   .memory-bubble {
-    --bubble-bg: #ffffff;
-    --bubble-border: var(--color-ink);
-    --bubble-text: #0f172a;
+    --bubble-fill: var(--bubble-bg, #041b18);
+    --bubble-edge: var(--bubble-border, #6ff5d6);
+    --bubble-ink: var(--bubble-text, #e4fff8);
     position: absolute;
     z-index: 6;
     left: 50%;
     bottom: calc(100% + var(--bubble-gap, 19px));
     transform: translateX(-50%);
+    font-family: var(--font-code);
     pointer-events: none;
     user-select: none;
   }
@@ -97,11 +98,12 @@
     position: relative;
     /* An outline around the union of pill + puffs turns the pill into a cloud. */
     filter:
-      drop-shadow(1.35px 0 0 var(--bubble-border))
-      drop-shadow(-1.35px 0 0 var(--bubble-border))
-      drop-shadow(0 1.35px 0 var(--bubble-border))
-      drop-shadow(0 -1.35px 0 var(--bubble-border))
-      drop-shadow(0 5px 7px rgb(15 23 42 / 0.2));
+      drop-shadow(1.25px 0 0 var(--bubble-edge))
+      drop-shadow(-1.25px 0 0 var(--bubble-edge))
+      drop-shadow(0 1.25px 0 var(--bubble-edge))
+      drop-shadow(0 -1.25px 0 var(--bubble-edge))
+      drop-shadow(0 0 10px rgb(104 245 214 / 0.22))
+      drop-shadow(0 6px 10px rgb(0 0 0 / 0.55));
   }
 
   .cloud-body {
@@ -113,8 +115,8 @@
     min-width: 9.5rem;
     padding: 0.46rem 0.8rem 0.46rem 0.7rem;
     border-radius: 999px;
-    background: var(--bubble-bg);
-    color: var(--bubble-text);
+    background: var(--bubble-fill);
+    color: var(--bubble-ink);
   }
 
   .puff {
@@ -122,7 +124,7 @@
     z-index: 0;
     display: block;
     border-radius: 50%;
-    background: var(--bubble-bg);
+    background: var(--bubble-fill);
   }
 
   .puff-1 {
@@ -156,32 +158,34 @@
   .slot-badge {
     display: inline-grid;
     place-items: center;
-    width: 1.22rem;
-    height: 1.22rem;
-    border-radius: 50%;
-    color: #ffffff;
-    font-size: 0.72rem;
-    font-weight: 800;
+    width: 1.24rem;
+    height: 1.24rem;
+    border-radius: 0.36rem;
+    color: #031512;
+    font-size: 0.7rem;
+    font-weight: 700;
     line-height: 1;
   }
 
   .slot-a .slot-badge {
-    background: #f59e0b;
+    background: var(--color-warning);
+    box-shadow: 0 0 12px -2px color-mix(in oklch, var(--color-warning) 55%, transparent);
   }
 
   .slot-b .slot-badge {
-    background: #0ea5e9;
+    background: var(--color-info);
+    box-shadow: 0 0 12px -2px color-mix(in oklch, var(--color-info) 55%, transparent);
   }
 
   .slot-value {
     display: inline-block;
     min-width: 1.1ch;
-    font-size: 1.04rem;
-    font-weight: 800;
+    color: var(--bubble-ink);
+    font-size: 0.98rem;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
     line-height: 1.2;
-    color: var(--bubble-text);
   }
 
   .slot-value.just-pulsed {
@@ -189,10 +193,9 @@
   }
 
   .divider {
-    width: 1.5px;
+    width: 1px;
     height: 1.15rem;
-    border-radius: 2px;
-    background: color-mix(in oklch, var(--bubble-text) 16%, transparent);
+    background: color-mix(in oklch, var(--bubble-edge) 32%, transparent);
   }
 
   .tail {
@@ -205,10 +208,10 @@
   .dot {
     position: absolute;
     display: block;
+    border: 1.4px solid var(--bubble-edge);
     border-radius: 50%;
-    background: var(--bubble-bg);
-    border: 1.6px solid var(--bubble-border);
-    box-shadow: 0 2px 3px rgb(15 23 42 / 0.14);
+    background: var(--bubble-fill);
+    box-shadow: 0 0 8px rgb(104 245 214 / 0.25);
   }
 
   .dot-1 {
@@ -238,7 +241,8 @@
     }
     40% {
       transform: scale(1.38);
-      color: #0ea5e9;
+      color: var(--color-warning);
+      text-shadow: 0 0 12px color-mix(in oklch, var(--color-warning) 65%, transparent);
     }
     100% {
       transform: scale(1);
@@ -274,11 +278,11 @@
     .slot-badge {
       width: 1.08rem;
       height: 1.08rem;
-      font-size: 0.66rem;
+      font-size: 0.64rem;
     }
 
     .slot-value {
-      font-size: 0.94rem;
+      font-size: 0.9rem;
     }
   }
 </style>

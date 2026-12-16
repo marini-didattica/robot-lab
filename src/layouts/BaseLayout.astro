@@ -12,11 +12,12 @@ const { title, description = '', lang = 'it' } = Astro.props;
 ---
 
 <!doctype html>
-<html lang={lang} class="no-js">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#020908" />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
@@ -45,31 +46,9 @@ const { title, description = '', lang = 'it' } = Astro.props;
       type="font/woff2"
       crossorigin
     />
-    <script is:inline>
-      function getStoredTheme() {
-        try {
-          const cookieTheme = document.cookie.match(/(?:^|;\s*)theme=(dark|light)(?:;|$)/)?.[1];
-          return cookieTheme || localStorage.getItem('theme');
-        } catch {
-          return null;
-        }
-      }
-
-      function applyTheme() {
-        const root = document.documentElement;
-        const storedTheme = getStoredTheme();
-        const isDark =
-          storedTheme === 'dark' ||
-          (!storedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        root.classList.toggle('dark', isDark);
-        root.classList.remove('no-js');
-        root.style.colorScheme = isDark ? 'dark' : 'light';
-      }
-
-      applyTheme();
-    </script>
   </head>
   <body class="flex min-h-dvh flex-col">
+    <div class="site-backdrop" aria-hidden="true"></div>
     <a href="#main" class="skip-link">Vai al contenuto</a>
     <slot name="header" />
     <main id="main" class="flex-1">
