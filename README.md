@@ -43,13 +43,20 @@ leaves the machine.
 - **Start from examples** — eight ready-made activities:
   1. *Raccogli 2 monete* — manual start: the grid has two coins and no program.
   2. *Fai ballare il robot* — two steps to the centre, then an endless loop of
-     two pirouettes and one step forward/back; pause or reset to stop it.
-  3. *Moneta in fondo* — collect the coin at the far end of a straight grid.
-  4. *Monete negli angoli* — collect all four corner coins.
-  5. *Somma in riga* — sum a straight row until the `-1` border.
-  6. *Somma sul perimetro* — sum only the outer cells of a grid.
-  7. *Tutte le monete* — snake through the grid and collect every coin.
-  8. *Somma totale* — visit every cell and sum all values.
+     360° spins, a forward step, a 180° turn, a forward step, another 360°, a
+     forward step, a 180° turn and a forward step; pause or reset to stop it.
+  3. *Moneta in fondo* — a border-sentinel loop walks forward until it reads
+     the `-1` edge and collects the far coin; works at any row width.
+  4. *Monete negli angoli* — border-sentinel loops reach all four corners;
+     works at any grid size, including a single row.
+  5. *Somma in riga* — sum a straight row until the `-1` border; works at any
+     row width.
+  6. *Somma sul perimetro* — sum only the outer cells using `-1` border loops;
+     works at any grid size, including a single row.
+  7. *Tutte le monete* — visit every column using `-1` border loops and collect
+     all coins; works at any grid size.
+  8. *Somma totale* — visit every column using `-1` border loops and sum all
+     values; works at any grid size.
 - **Read the guide** — the *Come si gioca* dialog summarises the rules and every
   block; the UI is in Italian, uses a single dark terminal theme, and supports
   reduced-motion preferences.

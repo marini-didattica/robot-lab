@@ -481,10 +481,6 @@
     <div class="intro-copy">
       <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Programmazione a blocchi</p>
       <h1><span>Robot Lab</span><span class="title-cursor" aria-hidden="true"></span></h1>
-      <p class="lead">
-        Disegna una griglia di numeri, programma il robot con i blocchi e guarda la sua memoria nella
-        nuvoletta sopra la testa.
-      </p>
     </div>
 
     <div class="intro-tools">
@@ -967,7 +963,7 @@
     display: flex;
     flex: none;
     flex-wrap: nowrap;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
     gap: 0.65rem 1.1rem;
     margin-bottom: clamp(0.5rem, 1.1vh, 0.85rem);
@@ -1048,14 +1044,6 @@
     }
   }
 
-  .lead {
-    margin-top: 0.45rem;
-    max-width: 62ch;
-    color: var(--color-text-secondary);
-    font-size: 0.94rem;
-    line-height: 1.6;
-  }
-
   .intro-tools {
     display: flex;
     flex: 0 1 auto;
@@ -1094,8 +1082,9 @@
     flex-wrap: nowrap;
     gap: 0.3rem;
     min-width: 0;
+    margin-block: -3px;
+    padding-block: 3px;
     overflow-x: auto;
-    padding-bottom: 2px;
     scrollbar-width: none;
   }
 
@@ -1130,6 +1119,9 @@
     border-color: color-mix(in oklch, var(--color-accent) 46%, var(--color-border));
     background: color-mix(in oklch, var(--color-accent-soft) 45%, transparent);
     color: var(--color-text);
+  }
+
+  .intro-guide:hover {
     transform: translateY(-1px);
   }
 
@@ -2326,10 +2318,6 @@
       font-size: 1.6rem;
     }
 
-    .lead {
-      display: none;
-    }
-
     .intro-tools {
       flex: none;
       flex-wrap: nowrap;
@@ -2566,10 +2554,6 @@
       margin-top: 0.1rem;
       font-size: 1.75rem;
       white-space: nowrap;
-    }
-
-    .lead {
-      display: none;
     }
 
     .intro-tools {

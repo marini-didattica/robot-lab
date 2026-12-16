@@ -57,6 +57,14 @@ function createActions(prefix: string) {
       left,
       right,
     }),
+    sub: (target: Slot, left: Slot, right: Operand): Block => ({
+      id: next(),
+      type: 'compute',
+      target,
+      op: '-',
+      left,
+      right,
+    }),
     loop: (condition: Condition, body: Block[]): Block => ({
       id: next(),
       type: 'repeat_until',
@@ -78,41 +86,15 @@ function repeat(count: number, make: () => Block): Block[] {
   return Array.from({ length: count }, make);
 }
 
-type SumStep = 'F' | 'L' | 'R' | 'A';
-
-/** Builds an unrolled traversal that reads each visited cell and adds it to B. */
-function sumProgram(prefix: string, steps: SumStep[]): Block[] {
-  const actions = createActions(prefix);
-  const program: Block[] = [actions.set('B', 0)];
-
-  for (const step of steps) {
-    if (step === 'F') program.push(actions.forward());
-    else if (step === 'L') program.push(actions.left());
-    else if (step === 'R') program.push(actions.right());
-    else {
-      program.push(actions.readA());
-      program.push(actions.add('B', 'B', slot('A')));
-    }
-  }
-
-  return program;
+/** `Ripeti mentre A ≠ −1 { ... }` — the border-sentinel loop used by the examples. */
+function whileNotBorder(actions: ReturnType<typeof createActions>, body: Block[]): Block {
+  return actions.loop(cond('A', '!=', -1), body);
 }
 
-const PERIMETER_STEPS: SumStep[] = [
-  'A',
-  'F', 'A', 'F', 'A', 'F', 'A',
-  'R', 'F', 'A',
-  'F', 'A',
-  'R', 'F', 'A', 'F', 'A', 'F', 'A',
-  'R', 'F', 'A',
-];
-
-const FULL_GRID_STEPS: SumStep[] = [
-  'A',
-  'F', 'A', 'F', 'A', 'F', 'A',
-  'R', 'F', 'R', 'A', 'F', 'A', 'F', 'A', 'F', 'A',
-  'L', 'F', 'L', 'A', 'F', 'A', 'F', 'A', 'F', 'A',
-];
+/** Steps one cell in the current direction and reads the new cell into A. */
+function stepAndRead(actions: ReturnType<typeof createActions>): Block[] {
+  return [actions.forward(), actions.readA()];
+}
 
 export const PRESETS: Preset[] = [
   {
@@ -131,18 +113,21 @@ export const PRESETS: Preset[] = [
     label: 'Fai ballare il robot',
     stepLimit: Number.POSITIVE_INFINITY,
     description:
-      'Due passi per arrivare al centro, poi il robot ripete all’infinito due piroette e un passo avanti e indietro. Premi Pausa o Azzera per fermarlo.',
+      'Due passi per arrivare al centro, poi il robot ripete all’infinito due piroette da 360°, passi avanti e giri da 180°. Premi Pausa o Azzera per fermarlo.',
     build: () => {
       const actions = createActions('danza-');
       const start = [actions.forward(), actions.forward()];
       const body = [
-        ...repeat(8, actions.right),
+        ...repeat(4, actions.right), // giro di 360°
         actions.forward(),
         actions.right(),
-        actions.right(),
+        actions.right(), // giro di 180°
+        actions.forward(),
+        ...repeat(4, actions.right), // giro di 360°
         actions.forward(),
         actions.right(),
-        actions.right(),
+        actions.right(), // giro di 180°
+        actions.forward(),
       ];
 
       return {
@@ -155,12 +140,15 @@ export const PRESETS: Preset[] = [
     id: 'moneta-fondo',
     label: 'Moneta in fondo',
     description:
-      'C’è una moneta in fondo a una griglia dritta: il robot deve raggiungerla e raccoglierla.',
+      'C’è una moneta in fondo a una griglia dritta: il robot avanza finché non legge il bordo −1 e la raccoglie.',
     build: () => {
       const actions = createActions('fondo-');
       return {
         grid: makeGrid([zeros(6)], [[0, 5]]),
-        program: repeat(5, actions.forward),
+        program: [
+          actions.readA(),
+          whileNotBorder(actions, stepAndRead(actions)),
+        ],
       };
     },
   },
@@ -168,7 +156,7 @@ export const PRESETS: Preset[] = [
     id: 'angoli',
     label: 'Monete negli angoli',
     description:
-      'Quattro monete, una per ogni angolo: il robot raccoglie subito quella di partenza e poi raggiunge le altre tre.',
+      'Quattro monete, una per ogni angolo: il robot raccoglie subito quella di partenza, poi raggiunge gli altri angoli leggendo il bordo −1. Funziona con qualsiasi dimensione della griglia.',
     build: () => {
       const actions = createActions('angoli-');
       return {
@@ -177,11 +165,23 @@ export const PRESETS: Preset[] = [
           [[0, 0], [0, 4], [3, 4], [3, 0]],
         ),
         program: [
-          ...repeat(4, actions.forward),
+          actions.readA(),
+          // Riga in alto, fino al bordo destro.
+          whileNotBorder(actions, stepAndRead(actions)),
           actions.right(),
-          ...repeat(3, actions.forward),
           actions.right(),
-          ...repeat(4, actions.forward),
+          actions.forward(),
+          actions.left(),
+          actions.set('A', 0),
+          // Colonna di destra, fino al bordo in basso.
+          whileNotBorder(actions, stepAndRead(actions)),
+          actions.right(),
+          actions.right(),
+          actions.forward(),
+          actions.left(),
+          actions.set('A', 0),
+          // Riga in basso, fino al bordo sinistro.
+          whileNotBorder(actions, stepAndRead(actions)),
         ],
       };
     },
@@ -198,7 +198,7 @@ export const PRESETS: Preset[] = [
         program: [
           actions.set('B', 0),
           actions.readA(),
-          actions.loop(cond('A', '!=', -1), [
+          whileNotBorder(actions, [
             actions.add('B', 'B', slot('A')),
             actions.forward(),
             actions.readA(),
@@ -211,21 +211,69 @@ export const PRESETS: Preset[] = [
     id: 'somma-perimetro',
     label: 'Somma sul perimetro',
     description:
-      'Il robot percorre il perimetro della griglia e somma in B solo le celle esterne.',
-    build: () => ({
-      grid: makeGrid([
-        [1, 2, 3, 4],
-        [5, 0, 0, 6],
-        [7, 8, 9, 10],
-      ]),
-      program: sumProgram('perim-', PERIMETER_STEPS),
-    }),
+      'Il robot percorre il perimetro della griglia leggendo il bordo −1 e somma in B solo le celle esterne. Funziona con qualsiasi dimensione.',
+    build: () => {
+      const actions = createActions('perim-');
+      const sumStep = [
+        actions.add('B', 'B', slot('A')),
+        actions.forward(),
+        actions.readA(),
+      ];
+      return {
+        grid: makeGrid([
+          [1, 2, 3, 4],
+          [5, 0, 0, 6],
+          [7, 8, 9, 10],
+        ]),
+        program: [
+          actions.set('B', 0),
+          actions.readA(),
+          // Riga superiore.
+          whileNotBorder(actions, [...sumStep]),
+          // Torna sull'ultima cella della riga e scende nella riga successiva.
+          actions.right(),
+          actions.right(),
+          actions.forward(),
+          actions.left(),
+          actions.forward(),
+          actions.readA(),
+          // Se esiste una seconda riga (A ≠ −1), somma gli altri tre lati.
+          whileNotBorder(actions, [
+            // Colonna destra, escluso l'angolo in alto a destra.
+            whileNotBorder(actions, [...sumStep]),
+            actions.right(),
+            actions.right(),
+            actions.forward(),
+            actions.left(),
+            actions.forward(),
+            actions.readA(),
+            // Riga inferiore, escluso l'angolo in basso a destra.
+            whileNotBorder(actions, [...sumStep]),
+            actions.right(),
+            actions.right(),
+            actions.forward(),
+            actions.left(),
+            actions.forward(),
+            actions.readA(),
+            // Colonna sinistra: include di nuovo l'angolo in alto a sinistra.
+            whileNotBorder(actions, [...sumStep]),
+            actions.right(),
+            actions.right(),
+            actions.forward(),
+            actions.readA(),
+            // Toglie il doppione dell'angolo in alto a sinistra.
+            actions.sub('B', 'B', slot('A')),
+            actions.set('A', -1),
+          ]),
+        ],
+      };
+    },
   },
   {
     id: 'tutte-monete',
     label: 'Tutte le monete',
     description:
-      'Il robot percorre la griglia a serpentina e raccoglie tutte le monete.',
+      'Il robot visita tutte le colonne della griglia leggendo il bordo −1 e raccoglie ogni moneta. Funziona con qualsiasi dimensione.',
     build: () => {
       const actions = createActions('monete-');
       return {
@@ -234,15 +282,24 @@ export const PRESETS: Preset[] = [
           [[0, 1], [0, 3], [1, 0], [1, 2], [2, 1], [2, 3]],
         ),
         program: [
-          ...repeat(3, actions.forward),
           actions.right(),
-          actions.forward(),
-          actions.right(),
-          ...repeat(3, actions.forward),
-          actions.left(),
-          actions.forward(),
-          actions.left(),
-          ...repeat(3, actions.forward),
+          actions.readA(),
+          whileNotBorder(actions, [
+            // Scende lungo la colonna fino al bordo in basso.
+            whileNotBorder(actions, stepAndRead(actions)),
+            actions.right(),
+            actions.right(),
+            actions.set('A', 0),
+            // Risale fino al bordo in alto.
+            whileNotBorder(actions, stepAndRead(actions)),
+            actions.right(),
+            actions.right(),
+            actions.forward(),
+            actions.left(),
+            actions.forward(),
+            actions.right(),
+            actions.readA(),
+          ]),
         ],
       };
     },
@@ -251,15 +308,42 @@ export const PRESETS: Preset[] = [
     id: 'somma-totale',
     label: 'Somma totale',
     description:
-      'Il robot visita ogni cella della griglia e somma tutti i numeri in B.',
-    build: () => ({
-      grid: makeGrid([
-        [2, 5, 1, 4],
-        [3, 0, 6, 2],
-        [7, 1, 2, 5],
-      ]),
-      program: sumProgram('totale-', FULL_GRID_STEPS),
-    }),
+      'Il robot visita ogni colonna della griglia leggendo il bordo −1 e somma tutti i numeri in B. Funziona con qualsiasi dimensione.',
+    build: () => {
+      const actions = createActions('totale-');
+      return {
+        grid: makeGrid([
+          [2, 5, 1, 4],
+          [3, 0, 6, 2],
+          [7, 1, 2, 5],
+        ]),
+        program: [
+          actions.set('B', 0),
+          actions.right(),
+          actions.readA(),
+          whileNotBorder(actions, [
+            // Somma la colonna dall'alto verso il basso.
+            whileNotBorder(actions, [
+              actions.add('B', 'B', slot('A')),
+              actions.forward(),
+              actions.readA(),
+            ]),
+            actions.right(),
+            actions.right(),
+            actions.set('A', 0),
+            // Torna in cima alla colonna.
+            whileNotBorder(actions, stepAndRead(actions)),
+            actions.right(),
+            actions.right(),
+            actions.forward(),
+            actions.left(),
+            actions.forward(),
+            actions.right(),
+            actions.readA(),
+          ]),
+        ],
+      };
+    },
   },
 ];
 

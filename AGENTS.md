@@ -22,7 +22,12 @@ site intentionally ships one dark theme; there is no light theme or toggle.
   `somma-perimetro`, `tutte-monete`, `somma-totale`); `DEFAULT_PRESET_ID` is
   `due-monete`, a manual preset with two coins and an empty program. `danza`
   sets `stepLimit: Infinity` so its endless loop actually keeps running until
-  Pause/Reset; keep that override tied to the loaded preset.
+  Pause/Reset; keep that override tied to the loaded preset. Example programs
+  for coins/corners/perimeter/full-grid sums must stay dimension-independent:
+  use the `whileNotBorder` (`Ripeti mentre A ≠ -1`) sentinel loops and helper
+  actions in `presets.ts` instead of hard-coding forward counts. Tests cover
+  multiple grid sizes (including 1-row and 8×8) and keep `somma-totale` under
+  the 600-step limit for an 8×8 grid.
 - `BlockWorkspace.svelte` owns the palette and recursive block editor. Insertion
   via palette clicks uses an explicit cursor (`insertTarget`); drag & drop uses
   drop gaps that are always in the layout plus each list's end zone. Do not make
@@ -39,7 +44,11 @@ site intentionally ships one dark theme; there is no light theme or toggle.
 - Coins (`Grid.stars: boolean[][]`, parallel to `cells`) are placed with the
   toolbar star toggle. In star mode the number inputs are disabled and a
   `.star-toggle` button overlays each editable cell; leaving star mode returns
-  to number editing. `collectedStars` in `MachineState` holds keys from
+  to number editing. The intro contains only the eyebrow, title and example
+  pill strip (the old lead paragraph was removed), and the strip is a
+  single-line horizontal scroller. Example pills must not translate vertically
+  on hover: the scroller clips overflow, so animate colour/border/shadow only.
+ `collectedStars` in `MachineState` holds keys from
   `starKey(row, col)`; `runProgram` seeds the starting cell's coin on run start
   and `forward` adds a coin when entering a new cell, emitting `starPicked`.
   Editing/loading/resetting clears `collectedStars`; numbers-only tools keep

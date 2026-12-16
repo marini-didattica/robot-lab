@@ -480,7 +480,9 @@ describe('presets', () => {
     expect(events[0].state.robot).toEqual({ row: 0, col: 1, dir: 0 });
     expect(events[1].state.robot).toEqual({ row: 0, col: 2, dir: 0 });
     expect(events.some((event) => event.state.robot.col === 3)).toBe(true);
+    expect(events.some((event) => event.state.robot.col === 1)).toBe(true);
     expect(events.some((event) => event.state.robot.col === 2 && event.state.robot.dir === 0 && event.kind === 'action')).toBe(true);
+    expect(events.every((event) => event.state.robot.col >= 0 && event.state.robot.col <= 4)).toBe(true);
     expect(last(events).errorReason).toBe('step_limit');
   });
 
@@ -488,20 +490,53 @@ describe('presets', () => {
     const { grid, program } = getPreset('moneta-fondo').build();
     const end = last(run(program, grid));
     expect(end.status).toBe('done');
-    expect(end.state.robot).toEqual({ row: 0, col: 5, dir: 0 });
+    expect(end.state.robot).toEqual({ row: 0, col: 6, dir: 0 });
     expect(end.state.collectedStars).toEqual([starKey(0, 5)]);
     expect(end.message).toContain('Monete raccolte: 1/1');
+  });
+
+  test('moneta-fondo works for any straight-grid width', () => {
+    const { program } = getPreset('moneta-fondo').build();
+    for (const cols of [2, 4, 8]) {
+      const grid = createEmptyGrid(cols, 1, 0);
+      grid.stars[0][cols - 1] = true;
+      const end = last(run(program, grid));
+      expect(end.status).toBe('done');
+      expect(end.state.robot).toEqual({ row: 0, col: cols, dir: 0 });
+      expect(end.state.collectedStars).toEqual([starKey(0, cols - 1)]);
+    }
   });
 
   test('angoli collects all four corner coins', () => {
     const { grid, program } = getPreset('angoli').build();
     const end = last(run(program, grid));
     expect(end.status).toBe('done');
-    expect(end.state.robot).toEqual({ row: 3, col: 0, dir: 2 });
+    expect(end.state.robot).toEqual({ row: 3, col: -1, dir: 2 });
     expect([...end.state.collectedStars].sort()).toEqual(
       [starKey(0, 0), starKey(0, 4), starKey(3, 4), starKey(3, 0)].sort(),
     );
     expect(end.message).toContain('Monete raccolte: 4/4');
+  });
+
+  test('angoli works for any grid size', () => {
+    const { program } = getPreset('angoli').build();
+    for (const [cols, rows] of [[2, 1], [2, 2], [3, 5], [8, 8]]) {
+      const grid = createEmptyGrid(cols, rows, 0);
+      const corners: Array<[number, number]> = [
+        [0, 0],
+        [0, cols - 1],
+        [rows - 1, cols - 1],
+        [rows - 1, 0],
+      ];
+      const uniqueKeys = new Set<string>();
+      for (const [r, c] of corners) {
+        grid.stars[r][c] = true;
+        uniqueKeys.add(starKey(r, c));
+      }
+      const end = last(run(program, grid));
+      expect(end.status).toBe('done');
+      expect([...end.state.collectedStars].sort()).toEqual([...uniqueKeys].sort());
+    }
   });
 
   test('somma-riga sums every number on a straight grid and stops on the -1 border', () => {
@@ -516,8 +551,26 @@ describe('presets', () => {
     const { grid, program } = getPreset('somma-perimetro').build();
     const end = last(run(program, grid));
     expect(end.status).toBe('done');
-    expect(end.state.memory).toEqual({ A: 5, B: 55 });
-    expect(end.state.robot).toEqual({ row: 1, col: 0, dir: 3 });
+    expect(end.state.memory).toEqual({ A: -1, B: 55 });
+    expect(end.state.robot).toEqual({ row: 0, col: 0, dir: 1 });
+  });
+
+  test('somma-perimetro works for any grid size, including one row', () => {
+    const { program } = getPreset('somma-perimetro').build();
+    for (const [cols, rows] of [[4, 1], [2, 2], [5, 3], [8, 8]]) {
+      const grid = createEmptyGrid(cols, rows, 0);
+      let perimeter = 0;
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          const value = 1 + ((r * 5 + c * 3) % 9);
+          grid.cells[r][c] = value;
+          if (r === 0 || r === rows - 1 || c === 0 || c === cols - 1) perimeter += value;
+        }
+      }
+      const end = last(run(program, grid));
+      expect(end.status).toBe('done');
+      expect(end.state.memory.B).toBe(perimeter);
+    }
   });
 
   test('tutte-monete collects every coin on the grid', () => {
@@ -531,12 +584,38 @@ describe('presets', () => {
     expect(end.message).toContain('Monete raccolte: 6/6');
   });
 
+  test('tutte-monete works for any grid size', () => {
+    const { program } = getPreset('tutte-monete').build();
+    for (const [cols, rows] of [[2, 2], [4, 3], [8, 8]]) {
+      const grid = createEmptyGrid(cols, rows, 0);
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) grid.stars[r][c] = true;
+      }
+      const end = last(run(program, grid));
+      expect(end.status).toBe('done');
+      expect(end.state.collectedStars).toHaveLength(cols * rows);
+    }
+  });
+
   test('somma-totale sums every cell of the grid', () => {
     const { grid, program } = getPreset('somma-totale').build();
     const end = last(run(program, grid));
     expect(end.status).toBe('done');
-    expect(end.state.memory).toEqual({ A: 5, B: 38 });
-    expect(end.state.robot).toEqual({ row: 2, col: 3, dir: 0 });
+    expect(end.state.memory).toEqual({ A: -1, B: 38 });
+    expect(end.state.robot).toEqual({ row: 0, col: 4, dir: 1 });
+  });
+
+  test('somma-totale works for any grid size, including one row', () => {
+    const { program } = getPreset('somma-totale').build();
+    for (const [cols, rows] of [[4, 1], [2, 2], [4, 3], [8, 8]]) {
+      const grid = createEmptyGrid(cols, rows, 0);
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) grid.cells[r][c] = 1;
+      }
+      const end = last(run(program, grid));
+      expect(end.status).toBe('done');
+      expect(end.state.memory.B).toBe(cols * rows);
+    }
   });
 
   test('preset builders return independent, deterministic copies', () => {
