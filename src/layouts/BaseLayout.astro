@@ -50,11 +50,11 @@ const { title, description = '', lang = 'it' } = Astro.props;
   <body class="flex min-h-dvh flex-col">
     <div class="site-backdrop" aria-hidden="true"></div>
     <a href="#main" class="skip-link">Vai al contenuto</a>
+    <Screensaver client:load />
     <slot name="header" />
-    <main id="main" class="flex-1">
+    <main id="main" class="flex-1" tabindex="-1">
       <slot />
     </main>
     <slot name="footer" />
-    <Screensaver client:load />
   </body>
 </html>

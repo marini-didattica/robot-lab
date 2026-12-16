@@ -126,6 +126,32 @@ export const PRESETS: Preset[] = [
     },
   },
   {
+    id: 'bordo',
+    label: 'Fino al bordo',
+    description:
+      'Il robot legge la cella, avanza e ripete finché non raggiunge il bordo −1 della griglia.',
+    build: () => {
+      const id = makeIds('bordo-');
+      return {
+        grid: gridFrom([
+          [4, 7, 2, 9, 5, 3],
+          [1, 8, 6, 2, 7, 4],
+          [3, 5, 9, 1, 4, 8],
+          [6, 2, 4, 7, 0, 5],
+        ]),
+        program: [
+          { id: id(), type: 'read_a' },
+          {
+            id: id(),
+            type: 'repeat_until',
+            condition: { left: 'A', op: '=', right: { kind: 'number', value: -1 } },
+            body: [{ id: id(), type: 'forward' }, { id: id(), type: 'read_a' }],
+          },
+        ],
+      };
+    },
+  },
+  {
     id: 'percorso',
     label: 'Percorso a L',
     description:

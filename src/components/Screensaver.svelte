@@ -2,12 +2,20 @@
   import { onMount, tick } from 'svelte';
   import { ScreensaverScene, type RobotRect } from '@/lib/screensaver';
 
-  let dialogEl: HTMLDialogElement | undefined = $state();
+  type OverlayMode = 'entry' | 'screensaver';
+
+  let overlayEl: HTMLDivElement | undefined = $state();
   let screenEl: HTMLDivElement | undefined = $state();
   let canvasEl: HTMLCanvasElement | undefined = $state();
   let robotSlotEl: HTMLDivElement | undefined = $state();
-  let closeButton: HTMLButtonElement | undefined = $state();
+  let actionButton: HTMLButtonElement | undefined = $state();
 
+  // The overlay is server-rendered visible as the entry page for Robot Lab.
+  let mode = $state<OverlayMode>('entry');
+  let visible = $state(true);
+  let ready = $state(false);
+  let closing = $state(false);
+  let prefersReduced = $state(false);
   let clock = $state('--:--:--');
 
   const clockFormatter = new Intl.DateTimeFormat('it-IT', {
@@ -19,11 +27,11 @@
 
   let scene: ScreensaverScene | null = null;
   let opened = false;
-  let reducedMotion = false;
   let rafId = 0;
   let lastFrame = 0;
   let elapsed = 0;
   let clockTimer: number | null = null;
+  let closeTimer: number | null = null;
   let resizeObserver: ResizeObserver | null = null;
   let motionQuery: MediaQueryList | null = null;
   let returnFocus: HTMLElement | null = null;
@@ -63,12 +71,12 @@
     const rect = screenEl.getBoundingClientRect();
     scene.resize(rect.width, rect.height, window.devicePixelRatio || 1);
 
-    if (reducedMotion) renderStatic();
+    if (prefersReduced) renderStatic();
   }
 
   function startLoop() {
     stopLoop();
-    if (!opened || !scene || reducedMotion) return;
+    if (!opened || !scene || prefersReduced) return;
 
     lastFrame = performance.now();
     elapsed = 0;
@@ -92,64 +100,133 @@
 
     stopLoop();
     resizeScene();
-    scene.reset(reducedMotion);
+    scene.reset(prefersReduced);
 
-    if (reducedMotion) {
+    if (prefersReduced) {
       renderStatic();
     } else {
       startLoop();
     }
   }
 
-  async function openScreensaver(trigger: HTMLElement | null = null) {
-    if (!dialogEl || dialogEl.open) return;
+  /** Keep the page behind the overlay out of the tab order and accessibility tree. */
+  function setBackgroundInert(value: boolean) {
+    if (typeof document === 'undefined') return;
 
-    returnFocus = trigger;
-    dialogEl.showModal();
+    for (const child of Array.from(document.body.children)) {
+      if (!(child instanceof HTMLElement)) continue;
+      // Astro wraps islands in <astro-island>, so skip the whole branch that holds the overlay.
+      if (child === overlayEl || (overlayEl && child.contains(overlayEl))) continue;
+      child.inert = value;
+    }
+  }
+
+  function activateOverlay() {
+    if (!overlayEl || !screenEl || !canvasEl) return;
+
     opened = true;
+    closing = false;
     document.documentElement.classList.add('screensaver-open');
-
-    await tick();
-    if (!opened || !dialogEl) return;
+    setBackgroundInert(true);
 
     updateClock();
     if (clockTimer === null) clockTimer = window.setInterval(updateClock, 1000);
 
     resizeScene();
-    scene?.reset(reducedMotion);
+    scene?.reset(prefersReduced);
     renderStatic();
     startLoop();
 
-    closeButton?.focus({ preventScroll: true });
+    ready = true;
+    void tick().then(() => {
+      if (opened && !closing) actionButton?.focus({ preventScroll: true });
+    });
 
     // Canvas text uses Fira Code; redraw the static frame once the face is ready.
     void document.fonts?.ready.then(() => {
       if (!opened || !scene) return;
-      if (reducedMotion) {
+      if (prefersReduced) {
         resizeScene();
         renderStatic();
       }
     });
   }
 
-  function closeScreensaver() {
-    dialogEl?.close();
+  async function openScreensaver(trigger: HTMLElement | null = null) {
+    if (opened || closing) return;
+
+    returnFocus = trigger;
+    mode = 'screensaver';
+    ready = false;
+    closing = false;
+    visible = true;
+
+    await tick();
+    if (!visible || !overlayEl) return;
+
+    if (!scene && canvasEl) scene = new ScreensaverScene(canvasEl);
+    activateOverlay();
   }
 
-  function handleDialogClose() {
-    opened = false;
-    stopLoop();
-    pointer.seen = false;
-    document.documentElement.classList.remove('screensaver-open');
+  function dismissOverlay(kind: 'enter' | 'close') {
+    if (!opened || closing) return;
 
-    if (clockTimer !== null) {
-      clearInterval(clockTimer);
-      clockTimer = null;
+    closing = true;
+    stopLoop();
+
+    const finish = async () => {
+      if (closeTimer !== null) {
+        clearTimeout(closeTimer);
+        closeTimer = null;
+      }
+
+      visible = false;
+      ready = false;
+      closing = false;
+      opened = false;
+      pointer.seen = false;
+
+      document.documentElement.classList.remove('screensaver-open');
+      setBackgroundInert(false);
+
+      if (clockTimer !== null) {
+        clearInterval(clockTimer);
+        clockTimer = null;
+      }
+
+      const focusTarget = kind === 'enter' ? document.getElementById('main') : returnFocus;
+      returnFocus = null;
+
+      await tick();
+      if (focusTarget instanceof HTMLElement && focusTarget.isConnected) {
+        focusTarget.focus({ preventScroll: true });
+      }
+    };
+
+    if (prefersReduced) {
+      void finish();
+      return;
     }
 
-    const focusTarget = returnFocus;
-    returnFocus = null;
-    if (focusTarget?.isConnected) focusTarget.focus({ preventScroll: true });
+    closeTimer = window.setTimeout(() => {
+      void finish();
+    }, 280);
+  }
+
+  function enterSite() {
+    dismissOverlay('enter');
+  }
+
+  function closeScreensaver() {
+    dismissOverlay('close');
+  }
+
+  function handleActionButton() {
+    if (mode === 'entry') {
+      enterSite();
+    } else {
+      closeScreensaver();
+    }
   }
 
   // ---------------------------------------------------------------- pointer
@@ -184,10 +261,12 @@
     pointer.y = point.y;
     pointer.seen = true;
 
-    if (!reducedMotion) scene?.stir(point.x, point.y, dx, dy);
+    if (!prefersReduced) scene?.stir(point.x, point.y, dx, dy);
   }
 
   function handlePointerDown(event: PointerEvent) {
+    if (!opened) return;
+
     const point = localPoint(event);
     if (!point) return;
 
@@ -203,7 +282,13 @@
     pointer.y = point.y;
     pointer.seen = true;
 
-    if (reducedMotion || onButton) return;
+    // On the entry page any primary click or touch enters the game.
+    if (mode === 'entry') {
+      if (event.button === 0) enterSite();
+      return;
+    }
+
+    if (prefersReduced || onButton) return;
 
     scene?.stir(point.x, point.y, dx, dy);
     scene?.splash(point.x, point.y);
@@ -213,14 +298,45 @@
     pointer.seen = false;
   }
 
+  function handleKeydown(event: KeyboardEvent) {
+    if (!opened || closing || event.isComposing) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+    if (mode === 'entry') {
+      if (
+        event.key === 'Shift' ||
+        event.key === 'Control' ||
+        event.key === 'Alt' ||
+        event.key === 'Meta'
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      enterSite();
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeScreensaver();
+      return;
+    }
+
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      actionButton?.focus({ preventScroll: true });
+    }
+  }
+
   // -------------------------------------------------------------- lifecycle
 
   onMount(() => {
-    if (!canvasEl || !screenEl) return;
+    if (!canvasEl || !screenEl || !overlayEl) return;
 
     scene = new ScreensaverScene(canvasEl);
     motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    reducedMotion = motionQuery.matches;
+    prefersReduced = motionQuery.matches;
 
     const handleOpenClick = (event: MouseEvent) => {
       const target = event.target;
@@ -231,11 +347,12 @@
     };
 
     const handleMotionChange = (event: MediaQueryListEvent) => {
-      reducedMotion = event.matches;
+      prefersReduced = event.matches;
       restartSimulation();
     };
 
     document.addEventListener('click', handleOpenClick);
+    window.addEventListener('keydown', handleKeydown);
     motionQuery.addEventListener('change', handleMotionChange);
 
     screenEl.addEventListener('pointermove', handlePointerMove);
@@ -246,11 +363,17 @@
     resizeObserver = new ResizeObserver(() => resizeScene());
     resizeObserver.observe(screenEl);
 
+    // The entry page is already rendered and visible in the static markup.
+    if (visible) activateOverlay();
+
     return () => {
       opened = false;
       stopLoop();
+      if (closeTimer !== null) clearTimeout(closeTimer);
+      setBackgroundInert(false);
       document.documentElement.classList.remove('screensaver-open');
       document.removeEventListener('click', handleOpenClick);
+      window.removeEventListener('keydown', handleKeydown);
       motionQuery?.removeEventListener('change', handleMotionChange);
       screenEl?.removeEventListener('pointermove', handlePointerMove);
       screenEl?.removeEventListener('pointerdown', handlePointerDown);
@@ -263,11 +386,17 @@
   });
 </script>
 
-<dialog
-  bind:this={dialogEl}
+<div
+  bind:this={overlayEl}
   class="screensaver"
+  class:mode-entry={mode === 'entry'}
+  class:is-ready={ready}
+  class:is-leaving={closing}
+  hidden={!visible}
+  role="dialog"
+  aria-modal="true"
   aria-labelledby="screensaver-title"
-  onclose={handleDialogClose}
+  aria-describedby="screensaver-hint"
 >
   <div class="screen" bind:this={screenEl}>
     <canvas bind:this={canvasEl} class="rain" aria-hidden="true"></canvas>
@@ -282,17 +411,18 @@
         <span class="led" aria-hidden="true"></span>
         <span class="brand-name">ROBOT-LAB</span>
         <span class="brand-sep" aria-hidden="true">//</span>
-        <span class="brand-sub">SALVASCHERMO</span>
+        <span class="brand-sub">{mode === 'entry' ? 'ACCESSO' : 'SALVASCHERMO'}</span>
       </div>
       <button
-        bind:this={closeButton}
+        bind:this={actionButton}
         class="close-btn"
         type="button"
-        onclick={closeScreensaver}
-        aria-label="Chiudi il salvaschermo"
+        onclick={handleActionButton}
+        aria-label={mode === 'entry' ? 'Entra in Robot Lab' : 'Chiudi il salvaschermo'}
+        title={mode === 'entry' ? 'Entra in Robot Lab' : 'Chiudi il salvaschermo'}
       >
-        <span class="key" aria-hidden="true">ESC</span>
-        <span>Esci</span>
+        <span class="key" aria-hidden="true">{mode === 'entry' ? 'INVIO' : 'ESC'}</span>
+        <span>{mode === 'entry' ? 'Entra' : 'Esci'}</span>
       </button>
     </header>
 
@@ -321,15 +451,30 @@
     </div>
 
     <footer class="hud hud-bottom">
-      <p class="hint">
+      <p class="hint" id="screensaver-hint">
         <span class="hint-mark" aria-hidden="true">//</span>
-        <span class="hint-desktop"
-          >muovi il mouse per increspare l'acqua<span class="hint-extra"> · clic per un'onda</span></span
-        >
-        <span class="hint-touch"
-          >trascina per increspare l'acqua<span class="hint-extra"> · tocca per un'onda</span></span
-        >
-        <span class="hint-reduced">animazione ridotta attiva</span>
+        {#if prefersReduced}
+          {#if mode === 'entry'}
+            <span class="hint-desktop">animazione ridotta · clicca o premi un tasto per entrare</span>
+            <span class="hint-touch">tocca per entrare</span>
+          {:else}
+            <span class="hint-desktop">animazione ridotta attiva · premi ESC per uscire</span>
+            <span class="hint-touch">animazione ridotta attiva</span>
+          {/if}
+        {:else if mode === 'entry'}
+          <span class="hint-desktop"
+            ><span class="hint-primary">clicca o premi un tasto per entrare</span
+            ><span class="hint-extra">{' · '}muovi il mouse per increspare l'acqua</span></span
+          >
+          <span class="hint-touch">tocca per entrare</span>
+        {:else}
+          <span class="hint-desktop"
+            >muovi il mouse per increspare l'acqua<span class="hint-extra">{' · '}clic per un'onda</span></span
+          >
+          <span class="hint-touch"
+            >trascina per increspare l'acqua<span class="hint-extra">{' · '}tocca per un'onda</span></span
+          >
+        {/if}
       </p>
       <p class="clock">
         <span class="clock-label">SYS.TIME</span>
@@ -337,31 +482,54 @@
       </p>
     </footer>
   </div>
-</dialog>
+</div>
 
 <style>
   .screensaver {
     position: fixed;
     inset: 0;
+    z-index: 2147483647;
     width: 100vw;
     height: 100vh;
     height: 100dvh;
-    max-width: none;
-    max-height: none;
     margin: 0;
     padding: 0;
-    border: 0;
     overflow: hidden;
     background: #020908;
     color-scheme: dark;
   }
 
-  .screensaver::backdrop {
-    background: #020908;
+  .screensaver[hidden] {
+    display: none;
   }
 
-  .screensaver:not([open]) {
-    display: none;
+  .screensaver.mode-entry .screen {
+    cursor: pointer;
+  }
+
+  .screensaver:not(.is-ready) .screen > * {
+    visibility: hidden;
+  }
+
+  .screensaver:not(.is-ready) .screen::after {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: rgba(157, 235, 217, 0.55);
+    font-family: var(--font-code, ui-monospace, monospace);
+    font-size: clamp(0.68rem, 1vw, 0.82rem);
+    letter-spacing: 0.08em;
+    content: '> avvio del laboratorio_';
+  }
+
+  .screensaver.is-ready .screen {
+    animation: crt-power 560ms cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+
+  .screensaver.is-ready.is-leaving .screen {
+    pointer-events: none;
+    animation: crt-power-off 280ms cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
   }
 
   .screen {
@@ -388,7 +556,6 @@
       radial-gradient(ellipse 72% 56% at 50% 44%, rgba(25, 96, 85, 0.36), transparent 68%),
       radial-gradient(ellipse 115% 80% at 50% 112%, rgba(13, 58, 52, 0.5), transparent 64%),
       linear-gradient(180deg, #020b0a 0%, #03100e 48%, #010706 100%);
-    animation: crt-power 560ms cubic-bezier(0.2, 0.8, 0.25, 1);
   }
 
   .rain {
@@ -583,6 +750,19 @@
     outline-offset: 3px;
   }
 
+  .screensaver.mode-entry .close-btn {
+    border-color: rgba(121, 245, 220, 0.56);
+    background: rgba(103, 255, 222, 0.1);
+    box-shadow:
+      0 0 28px -10px rgba(104, 245, 214, 0.65),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  .screensaver.mode-entry .close-btn:hover {
+    border-color: rgba(160, 255, 234, 0.85);
+    background: rgba(103, 255, 222, 0.17);
+  }
+
   .key {
     display: inline-flex;
     align-items: center;
@@ -741,8 +921,11 @@
     color: rgba(129, 255, 164, 0.58);
   }
 
-  .hint-touch,
-  .hint-reduced {
+  .hint-primary {
+    color: rgba(220, 255, 247, 0.86);
+  }
+
+  .hint-touch {
     display: none;
   }
 
@@ -782,6 +965,27 @@
       clip-path: inset(0 0 0 0);
       opacity: 1;
       filter: brightness(1);
+    }
+  }
+
+  @keyframes crt-power-off {
+    0% {
+      clip-path: inset(0 0 0 0);
+      opacity: 1;
+      filter: brightness(1);
+      transform: scale(1);
+    }
+    55% {
+      clip-path: inset(0 0 0 0);
+      opacity: 1;
+      filter: brightness(1.7);
+      transform: scale(1.015, 0.012);
+    }
+    100% {
+      clip-path: inset(49.6% 0 49.6% 0);
+      opacity: 0;
+      filter: brightness(2.6);
+      transform: scale(0.55, 0.002);
     }
   }
 
@@ -826,6 +1030,12 @@
 
     .hint-touch {
       display: inline;
+    }
+  }
+
+  @media (max-width: 860px) {
+    .hint-extra {
+      display: none;
     }
   }
 
@@ -925,7 +1135,9 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .screen {
+    .screen,
+    .screensaver.is-ready .screen,
+    .screensaver.is-ready.is-leaving .screen {
       animation: none;
     }
 
@@ -938,15 +1150,6 @@
     .block-cursor {
       animation: none;
       opacity: 1;
-    }
-
-    .hint-desktop,
-    .hint-touch {
-      display: none;
-    }
-
-    .hint-reduced {
-      display: inline;
     }
   }
 </style>

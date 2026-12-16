@@ -89,24 +89,54 @@ describe('movement', () => {
     expect(last(events).state.robot.dir).toBe(0);
   });
 
-  test('going out of bounds stops with an error and does not move the robot', () => {
+  test('walks onto the -1 perimeter before leaving the board', () => {
     const events = run(
       [block('f1', 'forward'), block('f2', 'forward'), block('f3', 'forward')],
       createEmptyGrid(2, 2),
     );
-    const error = last(events);
+    // Inner columns are 0 and 1; column 2 is the -1 sentinel ring.
+    expect(events[0].status).toBe('running');
+    expect(events[0].state.robot).toEqual({ row: 0, col: 1, dir: 0 });
+    expect(events[1].status).toBe('running');
+    expect(events[1].state.robot).toEqual({ row: 0, col: 2, dir: 0 });
+    expect(events[1].message).toContain('bordo');
+    expect(events[1].message).toContain('−1');
+
+    const error = events[2];
     expect(error.status).toBe('error');
     expect(error.errorReason).toBe('out_of_bounds');
-    expect(error.blockId).toBe('f2');
-    expect(error.kind).toBe('error');
-    expect(error.state.robot).toEqual({ row: 0, col: 1, dir: 0 });
-    expect(events).toHaveLength(2);
+    expect(error.blockId).toBe('f3');
+    expect(error.state.robot).toEqual({ row: 0, col: 2, dir: 0 });
+    expect(events).toHaveLength(3);
   });
 
-  test('turning north from the top row makes forward leave the grid', () => {
-    const events = run([block('l', 'left'), block('f', 'forward')], createEmptyGrid(3, 3));
+  test('moving past the perimeter stops with an out_of_bounds error', () => {
+    const events = run(
+      [block('l', 'left'), block('f1', 'forward'), block('f2', 'forward')],
+      createEmptyGrid(3, 3),
+    );
+    // West from the top-left inner cell reaches the top sentinel row; one more step leaves the board.
+    expect(events[1].status).toBe('running');
+    expect(events[1].state.robot).toEqual({ row: -1, col: 0, dir: 3 });
     expect(last(events).status).toBe('error');
     expect(last(events).errorReason).toBe('out_of_bounds');
+    expect(last(events).state.robot).toEqual({ row: -1, col: 0, dir: 3 });
+  });
+
+  test('read_a and read_b read -1 on the perimeter', () => {
+    const grid = createEmptyGrid(3, 3, 5);
+    const events = run(
+      [
+        block('left', 'left'),
+        block('f', 'forward'),
+        block('ra', 'read_a'),
+        block('rb', 'read_b'),
+      ],
+      grid,
+    );
+    expect(last(events).status).toBe('done');
+    expect(last(events).state.robot).toEqual({ row: -1, col: 0, dir: 3 });
+    expect(last(events).state.memory).toEqual({ A: -1, B: -1 });
   });
 });
 
@@ -227,6 +257,24 @@ describe('repeat_until', () => {
     expect(events[0].message).toContain('Sì');
     expect(last(events).state.robot).toEqual({ row: 0, col: 0, dir: 0 });
     expect(last(events).status).toBe('done');
+  });
+
+  test('walks forward and stops on the -1 perimeter when the condition reads A = -1', () => {
+    const program: Block[] = [
+      { id: 'read', type: 'read_a' },
+      {
+        id: 'loop',
+        type: 'repeat_until',
+        condition: { left: 'A', op: '=', right: { kind: 'number', value: -1 } },
+        body: [block('f', 'forward'), { id: 'read2', type: 'read_a' }],
+      },
+    ];
+    const events = run(program, createEmptyGrid(4, 2, 7));
+    const end = last(events);
+    expect(end.status).toBe('done');
+    // 4 inner columns (0..3), then the right sentinel at column 4.
+    expect(end.state.robot).toEqual({ row: 0, col: 4, dir: 0 });
+    expect(end.state.memory.A).toBe(-1);
   });
 
   test('repeats the body until the condition becomes true', () => {
@@ -353,6 +401,14 @@ describe('presets', () => {
     expect(end.status).toBe('done');
     expect(end.state.memory).toEqual({ A: 0, B: 0 });
     expect(end.state.robot).toEqual({ row: 0, col: 4, dir: 0 });
+  });
+
+  test('bordo walks right until it reads the -1 perimeter', () => {
+    const { grid, program } = getPreset('bordo').build();
+    const end = last(run(program, grid));
+    expect(end.status).toBe('done');
+    expect(end.state.memory.A).toBe(-1);
+    expect(end.state.robot).toEqual({ row: 0, col: 6, dir: 0 });
   });
 
   test('percorso walks an L shape using both slots', () => {

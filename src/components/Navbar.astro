@@ -1,5 +1,5 @@
 ---
-import { MAIN_SITE_URL, SITE_NAME } from '@/consts';
+import { SITE_NAME } from '@/consts';
 ---
 
 <header class="site-header">
@@ -28,18 +28,6 @@ import { MAIN_SITE_URL, SITE_NAME } from '@/consts';
         </svg>
         Come si gioca
       </button>
-      <a
-        href={MAIN_SITE_URL}
-        class="nav-link hidden md:inline-flex"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Sito principale
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-3.5" aria-hidden="true">
-          <path d="M7 17 17 7"></path>
-          <path d="M7 7h10v10"></path>
-        </svg>
-      </a>
       <button
         type="button"
         class="nav-link terminal-trigger"
@@ -59,9 +47,9 @@ import { MAIN_SITE_URL, SITE_NAME } from '@/consts';
 
 <style>
   .site-header {
-    position: sticky;
-    top: 0;
+    position: relative;
     z-index: var(--z-sticky);
+    flex: none;
     height: var(--nav-height);
     border-bottom: 1px solid var(--color-border);
     background: color-mix(in oklch, #031210 82%, transparent);
@@ -220,6 +208,12 @@ import { MAIN_SITE_URL, SITE_NAME } from '@/consts';
 
     .terminal-label {
       display: none;
+    }
+  }
+
+  @media (max-height: 560px) {
+    .site-header {
+      height: 3.35rem;
     }
   }
 </style>

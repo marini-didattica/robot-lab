@@ -18,8 +18,10 @@
   import RobotSprite from '@/components/RobotSprite.svelte';
   import { cloneBlocks } from '@/lib/blocks';
   import {
+    BORDER_VALUE,
     cloneGrid,
     createInitialState,
+    formatNumber,
     MAX_GRID_SIZE,
     MIN_GRID_SIZE,
     resizeGrid,
@@ -61,6 +63,7 @@
   let activeStatus = $state<'running' | 'error' | 'done' | 'idle'>('idle');
   let bumping = $state(false);
   let speed = $state<number>(1);
+  let activePanel = $state<'grid' | 'program'>('grid');
   let status = $state<{ text: string; kind: StatusKind }>({
     text: presetStatusText(initialPreset),
     kind: 'neutral',
@@ -74,14 +77,22 @@
   let bumpTimer: ReturnType<typeof setTimeout> | null = null;
   let iterator: Generator<ExecutionEvent, void, void> | null = null;
 
+  // The visible board always has a one-cell sentinel ring around the editable grid.
+  const boardCols = $derived(grid.cols + 2);
+  const boardRows = $derived(grid.rows + 2);
+  const boardColList = $derived(Array.from({ length: boardCols }, (_, index) => index));
+  const boardRowList = $derived(Array.from({ length: boardRows }, (_, index) => index));
+  const robotBoardCol = $derived(robot.col + 1);
+  const robotBoardRow = $derived(robot.row + 1);
+
   const isBusy = $derived(phase === 'running' || phase === 'paused');
   const stepMs = $derived(SPEED_OPTIONS.find((option) => option.value === speed)?.ms ?? 520);
   const bubbleAlign = $derived<'left' | 'center' | 'right'>(
-    robot.col === 0 ? 'left' : robot.col === grid.cols - 1 ? 'right' : 'center',
+    robotBoardCol === 0 ? 'left' : robotBoardCol === boardCols - 1 ? 'right' : 'center',
   );
   const bubbleGap = $derived(Math.max(12, 26 - cellWidth * 0.08));
-  const robotLeft = $derived(((robot.col + 0.5) / grid.cols) * 100);
-  const robotTop = $derived(((robot.row + 0.5) / grid.rows) * 100);
+  const robotLeft = $derived(((robotBoardCol + 0.5) / boardCols) * 100);
+  const robotTop = $derived(((robotBoardRow + 0.5) / boardRows) * 100);
   const primaryLabel = $derived(
     phase === 'running' ? 'Pausa' : phase === 'paused' ? 'Riprendi' : 'Esegui',
   );
@@ -97,7 +108,7 @@
 
   $effect(() => {
     const element = gridEl;
-    const cols = grid.cols;
+    const cols = boardCols;
     if (!element) return;
     const measure = () => {
       const width = element.clientWidth;
@@ -447,12 +458,35 @@
       </div>
       <button type="button" class="intro-guide" data-open-guide>
         <CircleHelp size={15} strokeWidth={2.2} aria-hidden="true" />
-        Come si gioca
+        <span class="intro-guide-label">Come si gioca</span>
       </button>
     </div>
   </header>
 
-  <div class="game-layout">
+  <div class="panel-switch" role="group" aria-label="Sezione di lavoro">
+    <button
+      type="button"
+      class="panel-tab"
+      class:is-active={activePanel === 'grid'}
+      aria-pressed={activePanel === 'grid'}
+      onclick={() => (activePanel = 'grid')}
+    >
+      <span class="panel-tab-index" aria-hidden="true">01</span>
+      Griglia
+    </button>
+    <button
+      type="button"
+      class="panel-tab"
+      class:is-active={activePanel === 'program'}
+      aria-pressed={activePanel === 'program'}
+      onclick={() => (activePanel = 'program')}
+    >
+      <span class="panel-tab-index" aria-hidden="true">02</span>
+      Programma
+    </button>
+  </div>
+
+  <div class="game-layout" class:show-grid={activePanel === 'grid'} class:show-program={activePanel === 'program'}>
     <!-- ------------------------------------------------------- stage card -->
     <section class="stage-card card" style={`--step-ms:${stepMs}ms`} aria-label="Griglia e robot">
       <header class="stage-header">
@@ -544,40 +578,65 @@
       <div class="stage-canvas" data-testid="robot-stage">
         <div
           class="grid-area"
-          style={`--cols:${grid.cols}; --rows:${grid.rows}; --cell-w:${cellWidth}px; --bubble-gap:${bubbleGap}px;`}
+          style={`--cols:${boardCols}; --rows:${boardRows}; --cell-w:${cellWidth}px; --bubble-gap:${bubbleGap}px;`}
         >
           <div
             class="grid"
             bind:this={gridEl}
             role="group"
-            aria-label={`Griglia di ${grid.cols} colonne e ${grid.rows} righe`}
-            style={`--cols:${grid.cols}; --rows:${grid.rows};`}
+            aria-label={`Griglia di ${grid.cols} colonne e ${grid.rows} righe, circondata dal bordo ${formatNumber(BORDER_VALUE)}`}
+            style={`--cols:${boardCols}; --rows:${boardRows};`}
           >
-            {#each grid.cells as row, r (r)}
-              {#each row as cell, c (c)}
-                <div class="grid-cell" class:is-robot-cell={robot.row === r && robot.col === c}>
-                  <label
-                    class="tile"
-                    class:has-robot={robot.row === r && robot.col === c}
-                    class:number-wide={String(cell).length >= 4}
+            {#each boardRowList as boardRow (boardRow)}
+              {#each boardColList as boardCol (boardCol)}
+                {@const isBorder =
+                  boardRow === 0 ||
+                  boardCol === 0 ||
+                  boardRow === boardRows - 1 ||
+                  boardCol === boardCols - 1}
+                {@const r = boardRow - 1}
+                {@const c = boardCol - 1}
+                {#if isBorder}
+                  <div
+                    class="grid-cell"
+                    class:is-robot-cell={robotBoardRow === boardRow && robotBoardCol === boardCol}
                   >
-                    <input
-                      class="cell-input"
-                      type="text"
-                      inputmode="numeric"
-                      autocomplete="off"
-                      spellcheck="false"
-                      name={`cell-${r + 1}-${c + 1}`}
-                      value={cell}
-                      disabled={isBusy}
-                      aria-label={`Cella riga ${r + 1}, colonna ${c + 1}`}
-                      onfocus={(event) => event.currentTarget.select()}
-                      oninput={(event) => handleCellInput(event, r, c)}
-                      onblur={(event) => handleCellBlur(event, cell)}
-                      onkeydown={(event) => handleCellKeydown(event, r, c)}
-                    />
-                  </label>
-                </div>
+                    <div
+                      class="tile tile-border"
+                      class:has-robot={robotBoardRow === boardRow && robotBoardCol === boardCol}
+                      aria-hidden="true"
+                    >
+                      <span class="border-value">{formatNumber(BORDER_VALUE)}</span>
+                    </div>
+                  </div>
+                {:else}
+                  <div
+                    class="grid-cell"
+                    class:is-robot-cell={robotBoardRow === boardRow && robotBoardCol === boardCol}
+                  >
+                    <label
+                      class="tile"
+                      class:has-robot={robotBoardRow === boardRow && robotBoardCol === boardCol}
+                      class:number-wide={String(grid.cells[r][c]).length >= 4}
+                    >
+                      <input
+                        class="cell-input"
+                        type="text"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        spellcheck="false"
+                        name={`cell-${r + 1}-${c + 1}`}
+                        value={grid.cells[r][c]}
+                        disabled={isBusy}
+                        aria-label={`Cella riga ${r + 1}, colonna ${c + 1}`}
+                        onfocus={(event) => event.currentTarget.select()}
+                        oninput={(event) => handleCellInput(event, r, c)}
+                        onblur={(event) => handleCellBlur(event, grid.cells[r][c])}
+                        onkeydown={(event) => handleCellKeydown(event, r, c)}
+                      />
+                    </label>
+                  </div>
+                {/if}
               {/each}
             {/each}
           </div>
@@ -586,7 +645,7 @@
             class="robot-anchor"
             class:is-bumping={bumping}
             data-testid="robot-anchor"
-            style={`left:${robotLeft}%; top:${robotTop}%; width:${100 / grid.cols}%; height:${100 / grid.rows}%;`}
+            style={`left:${robotLeft}%; top:${robotTop}%; width:${100 / boardCols}%; height:${100 / boardRows}%;`}
             aria-hidden="true"
           >
             <MemoryBubble
@@ -719,7 +778,7 @@
               <div>
                 <strong>Disegna la griglia.</strong> Scegli quante colonne e righe vuoi (da 2 a 8) e
                 scrivi un numero in ogni cella. Il robot parte dalla cella in alto a sinistra e guarda
-                verso destra.
+                verso destra. Intorno al bordo c’è sempre una cornice di celle <code>−1</code>.
               </div>
             </li>
             <li>
@@ -746,7 +805,7 @@
           <ul class="guide-blocks">
             <li>
               <span class="guide-chip tone-move">Avanti</span>
-              <span>Avanza di una cella nella direzione in cui guarda. Se uscirebbe dalla griglia, il programma si ferma e te lo segnala.</span>
+              <span>Avanza di una cella nella direzione in cui guarda. Sul bordo della griglia trova <code>−1</code>; se prova a uscire anche dal bordo, il programma si ferma e te lo segnala.</span>
             </li>
             <li>
               <span class="guide-chip tone-move">Sinistra · Destra</span>
@@ -754,7 +813,7 @@
             </li>
             <li>
               <span class="guide-chip tone-read">Leggi in A · B</span>
-              <span>Copia il numero scritto nella cella sotto il robot nello slot A oppure B.</span>
+              <span>Copia il numero scritto nella cella sotto il robot nello slot A oppure B. Sul bordo legge <code>−1</code>.</span>
             </li>
             <li>
               <span class="guide-chip tone-compute">Calcola</span>
@@ -771,8 +830,10 @@
           <strong>Da ricordare</strong>
           <p>
             All’inizio la memoria vale <code>A = 0</code> e <code>B = 0</code>. Un ciclo
-            <em>Ripeti fino a che A = 0</em> viene saltato se A vale già 0: controlla sempre la
-            condizione prima di scrivere il corpo del ciclo. Se il programma supera 600 passi viene
+            <em>Ripeti fino a che A = 0</em> viene saltato se A vale già 0: la condizione viene
+            controllata <strong>prima</strong> del corpo. Per camminare fino al bordo scrivi
+            <code>Leggi in A</code>, poi <em>Ripeti fino a che A = −1</em> con dentro
+            <code>Avanti</code> e <code>Leggi in A</code>. Se il programma supera 600 passi viene
             interrotto per evitare cicli infiniti.
           </p>
         </section>
@@ -790,21 +851,26 @@
 
 <style>
   .game-wrap {
+    display: flex;
+    flex-direction: column;
     width: 100%;
     max-width: 90rem;
+    height: 100%;
+    min-height: 0;
     margin: 0 auto;
-    padding: 1.2rem 1rem 2.75rem;
+    padding: clamp(0.7rem, 1.6vh, 1.05rem) 1rem clamp(0.6rem, 1.3vh, 0.85rem);
   }
 
   /* ---------------------------------------------------------------- intro */
 
   .intro {
     display: flex;
+    flex: none;
     flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 0.75rem 1.5rem;
-    margin-bottom: 0.9rem;
+    gap: 0.65rem 1.5rem;
+    margin-bottom: clamp(0.5rem, 1.1vh, 0.85rem);
   }
 
   .intro-copy {
@@ -968,13 +1034,73 @@
     gap: 0.38rem;
   }
 
+  /* ------------------------------------------------------------ panel switch */
+
+  .panel-switch {
+    display: none;
+    flex: none;
+    gap: 0.25rem;
+    padding: 0.2rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.56rem;
+    background: color-mix(in oklch, var(--color-bg-secondary) 72%, transparent);
+  }
+
+  .panel-tab {
+    display: inline-flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.15rem;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid transparent;
+    border-radius: 0.4rem;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-family: var(--font-code);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    transition:
+      background-color var(--transition-fast),
+      border-color var(--transition-fast),
+      color var(--transition-fast),
+      box-shadow var(--transition-fast);
+  }
+
+  .panel-tab:hover {
+    color: var(--color-text);
+  }
+
+  .panel-tab.is-active {
+    border-color: color-mix(in oklch, var(--color-accent) 36%, transparent);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    box-shadow: inset 0 0 18px rgb(104 245 214 / 0.08);
+  }
+
+  .panel-tab-index {
+    color: color-mix(in oklch, var(--color-text-secondary) 62%, transparent);
+    font-size: 0.62rem;
+    font-weight: 500;
+  }
+
+  .panel-tab.is-active .panel-tab-index {
+    color: color-mix(in oklch, var(--color-accent) 72%, transparent);
+  }
+
   /* ------------------------------------------------------------ game layout */
 
   .game-layout {
     display: grid;
+    flex: 1 1 auto;
     grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.16fr);
+    grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
     gap: 1.15rem;
+    min-height: 0;
   }
 
   .card {
@@ -996,12 +1122,16 @@
   .stage-card {
     display: flex;
     flex-direction: column;
+    width: 100%;
+    height: 100%;
     min-width: 0;
+    min-height: 0;
     overflow: hidden;
   }
 
   .stage-header {
     display: flex;
+    flex: none;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
@@ -1152,10 +1282,12 @@
   .stage-canvas {
     position: relative;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: center;
     flex: 1 1 auto;
-    padding: 4.85rem 1.1rem 1.3rem;
+    min-height: 0;
+    container-type: size;
+    padding: clamp(4.6rem, 9vh, 4.9rem) 1rem 0.85rem;
     background:
       repeating-linear-gradient(180deg, rgb(0 0 0 / 0.13) 0 1px, transparent 1px 4px),
       radial-gradient(ellipse 84% 68% at 50% 44%, var(--stage-glow), transparent 72%),
@@ -1167,6 +1299,7 @@
   .grid-area {
     position: relative;
     width: min(100%, calc(var(--cols) * 84px));
+    width: min(100%, calc(var(--cols) * 84px), calc(100cqh * var(--cols) / var(--rows)));
     margin: 0 auto;
   }
 
@@ -1227,6 +1360,44 @@
       0 0 0 2px color-mix(in oklch, var(--tile-robot-border) 24%, transparent),
       0 0 26px -6px color-mix(in oklch, var(--tile-robot-border) 55%, transparent),
       0 3px 0 #020d0c;
+  }
+
+  .tile-border {
+    border-style: dashed;
+    border-color: color-mix(in oklch, var(--color-warning) 26%, var(--tile-border));
+    background: color-mix(in oklch, var(--tile-bg) 72%, #010908);
+    box-shadow: none;
+    cursor: default;
+  }
+
+  .tile-border:hover {
+    border-color: color-mix(in oklch, var(--color-warning) 34%, var(--tile-border));
+    background: color-mix(in oklch, var(--tile-bg) 72%, #010908);
+  }
+
+  .tile-border.has-robot {
+    border-style: solid;
+    border-color: var(--color-warning);
+    background: color-mix(in oklch, var(--tile-bg) 74%, var(--color-warning));
+    box-shadow:
+      0 0 0 2px color-mix(in oklch, var(--color-warning) 20%, transparent),
+      0 0 24px -6px color-mix(in oklch, var(--color-warning) 62%, transparent),
+      0 3px 0 #020d0c;
+  }
+
+  .border-value {
+    color: color-mix(in oklch, var(--color-warning) 58%, #48736b);
+    font-family: var(--font-code);
+    font-size: clamp(0.68rem, calc(var(--cell-w) * 0.27), 1.1rem);
+    font-weight: 500;
+    line-height: 1;
+    opacity: 0.8;
+    user-select: none;
+  }
+
+  .tile-border.has-robot .border-value {
+    color: var(--color-warning);
+    opacity: 1;
   }
 
   .cell-input {
@@ -1339,9 +1510,10 @@
 
   .stage-footer {
     display: flex;
+    flex: none;
     flex-direction: column;
-    gap: 0.65rem;
-    padding: 0.75rem 0.85rem 0.85rem;
+    gap: 0.55rem;
+    padding: 0.65rem 0.85rem 0.75rem;
     background: color-mix(in oklch, var(--color-bg-secondary) 40%, var(--color-surface-solid));
   }
 
@@ -1857,22 +2029,34 @@
 
   /* ------------------------------------------------------------ responsive */
 
-  @media (max-width: 1120px) {
-    .game-layout {
-      grid-template-columns: minmax(0, 1fr);
+  @media (max-width: 1024px) {
+    .panel-switch {
+      display: flex;
+      margin-bottom: 0.55rem;
     }
 
-    .stage-card {
+    .game-layout {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      gap: 0;
+    }
+
+    .game-layout :global(.program-card) {
+      grid-area: 1 / 1;
+      height: 100%;
       min-height: 0;
     }
 
-    .stage-canvas {
-      padding-top: 5.1rem;
-      padding-bottom: 1.55rem;
+    .stage-card {
+      grid-area: 1 / 1;
     }
 
-    .grid-area {
-      width: min(100%, calc(var(--cols) * 90px));
+    .game-layout.show-grid :global(.program-card) {
+      display: none;
+    }
+
+    .game-layout.show-program .stage-card {
+      display: none;
     }
   }
 
@@ -1884,38 +2068,99 @@
 
   @media (max-width: 700px) {
     .game-wrap {
-      padding: 1rem 0.7rem 2rem;
+      padding: 0.7rem 0.7rem max(0.55rem, env(safe-area-inset-bottom));
     }
 
     .intro {
-      align-items: flex-start;
-      margin-bottom: 0.9rem;
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 0.45rem;
+      margin-bottom: 0.45rem;
     }
 
-    .intro-tools {
-      justify-content: flex-start;
+    .intro-copy {
+      flex: none;
+      max-width: none;
     }
 
-    .intro-guide {
-      display: inline-flex;
+    .eyebrow {
+      gap: 0.4rem;
+      font-size: 0.6rem;
+      letter-spacing: 0.14em;
+    }
+
+    .intro h1 {
+      margin-top: 0.12rem;
+      font-size: 1.6rem;
     }
 
     .lead {
-      font-size: 0.88rem;
+      display: none;
+    }
+
+    .intro-tools {
+      flex: none;
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      gap: 0.4rem;
+      width: 100%;
+    }
+
+    .presets {
+      flex: 1 1 auto;
+      flex-wrap: nowrap;
+      gap: 0.3rem;
+      min-width: 0;
+      padding-bottom: 2px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .presets::-webkit-scrollbar {
+      display: none;
+    }
+
+    .presets-label {
+      display: none;
     }
 
     .preset-pills {
+      flex-wrap: nowrap;
       gap: 0.3rem;
     }
 
     .preset-pill {
-      padding: 0.34rem 0.62rem;
-      font-size: 0.74rem;
+      flex: none;
+      padding: 0.34rem 0.58rem;
+      font-size: 0.64rem;
+      white-space: nowrap;
+    }
+
+    .intro-guide {
+      display: inline-flex;
+      flex: none;
+      gap: 0.3rem;
+      padding: 0.36rem 0.52rem;
+      font-size: 0.62rem;
+      white-space: nowrap;
+    }
+
+    .panel-switch {
+      margin-bottom: 0.45rem;
+      padding: 0.16rem;
+    }
+
+    .panel-tab {
+      min-height: 2rem;
+      padding: 0.35rem 0.5rem;
+      font-size: 0.64rem;
     }
 
     .stage-header {
-      gap: 0.42rem 0.5rem;
-      padding: 0.5rem 0.55rem 0.5rem 0.65rem;
+      gap: 0.4rem 0.5rem;
+      min-height: 0;
+      padding: 0.45rem 0.55rem 0.45rem 0.65rem;
     }
 
     .stage-title-group {
@@ -1970,23 +2215,45 @@
     }
 
     .stage-canvas {
-      padding: 4.9rem 0.6rem 1.25rem;
-    }
-
-    .grid-area {
-      width: min(100%, calc(var(--cols) * 86px));
+      padding: 4.25rem 0.55rem 0.65rem;
     }
 
     .stage-footer {
-      padding: 0.65rem 0.65rem 0.75rem;
+      gap: 0.45rem;
+      padding: 0.55rem 0.6rem 0.65rem;
+    }
+
+    .status-bar {
+      min-height: 0;
+      padding: 0.45rem 0.58rem;
+    }
+
+    .status-text {
+      font-size: 0.68rem;
     }
 
     .transport {
-      align-items: flex-start;
+      align-items: center;
+      gap: 0.4rem 0.5rem;
+    }
+
+    .btn {
+      min-height: 2.15rem;
+      padding: 0.36rem 0.68rem;
+      font-size: 0.7rem;
+    }
+
+    .btn-primary {
+      min-width: 5.9rem;
     }
 
     .speed-control {
       margin-left: 0;
+    }
+
+    .speed-btn {
+      padding: 0.25rem 0.42rem;
+      font-size: 0.64rem;
     }
   }
 
@@ -2041,4 +2308,263 @@
       min-width: 5.8rem;
     }
   }
+  @media (max-height: 820px) and (min-width: 701px) {
+    .game-wrap {
+      padding-top: 0.55rem;
+      padding-bottom: 0.5rem;
+    }
+
+    .intro {
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.5rem 0.9rem;
+      margin-bottom: 0.45rem;
+    }
+
+    .intro-copy {
+      flex: 0 1 auto;
+      min-width: 0;
+      max-width: none;
+    }
+
+    .eyebrow {
+      font-size: 0.6rem;
+    }
+
+    .intro h1 {
+      margin-top: 0.1rem;
+      font-size: 1.75rem;
+      white-space: nowrap;
+    }
+
+    .lead {
+      display: none;
+    }
+
+    .intro-tools {
+      flex: 0 1 auto;
+      flex-wrap: nowrap;
+      justify-content: flex-end;
+      gap: 0.4rem 0.55rem;
+      min-width: 0;
+    }
+
+    .presets {
+      flex-wrap: nowrap;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .presets::-webkit-scrollbar {
+      display: none;
+    }
+
+    .presets-label {
+      font-size: 0.58rem;
+    }
+
+    .preset-pills {
+      flex-wrap: nowrap;
+      gap: 0.3rem;
+    }
+
+    .preset-pill {
+      flex: none;
+      padding: 0.32rem 0.52rem;
+      font-size: 0.63rem;
+      white-space: nowrap;
+    }
+
+    .intro-guide {
+      flex: none;
+      padding: 0.32rem 0.52rem;
+      font-size: 0.63rem;
+      white-space: nowrap;
+    }
+
+    .stage-footer {
+      gap: 0.4rem;
+      padding-top: 0.5rem;
+      padding-bottom: 0.55rem;
+    }
+
+    .status-bar {
+      min-height: 0;
+      padding: 0.42rem 0.6rem;
+    }
+
+    .status-text {
+      font-size: 0.69rem;
+    }
+
+    .btn {
+      min-height: 2.15rem;
+    }
+  }
+
+  @media (max-width: 900px) and (min-width: 701px) {
+    .presets-label {
+      display: none;
+    }
+  }
+
+  @media (max-height: 700px) and (max-width: 700px) {
+    .game-wrap {
+      padding-top: 0.45rem;
+      padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+    }
+
+    .intro {
+      gap: 0.25rem;
+      margin-bottom: 0.3rem;
+    }
+
+    .intro h1 {
+      font-size: 1.4rem;
+    }
+
+    .eyebrow {
+      display: none;
+    }
+
+    .preset-pill {
+      padding: 0.3rem 0.52rem;
+      font-size: 0.61rem;
+    }
+
+    .intro-guide {
+      padding: 0.3rem 0.45rem;
+      font-size: 0.58rem;
+    }
+
+    .panel-switch {
+      margin-bottom: 0.3rem;
+    }
+
+    .stage-canvas {
+      padding-top: 3.9rem;
+    }
+
+    .stage-footer {
+      gap: 0.3rem;
+      padding: 0.4rem 0.5rem 0.45rem;
+    }
+
+    .status-text {
+      font-size: 0.64rem;
+    }
+
+    .btn {
+      min-height: 2rem;
+      padding: 0.3rem 0.55rem;
+      font-size: 0.66rem;
+    }
+  }
+
+  @media (max-height: 560px) {
+    .intro {
+      display: none;
+    }
+
+    .game-wrap {
+      padding: 0.3rem 0.5rem;
+    }
+
+    .panel-switch {
+      margin-bottom: 0.25rem;
+      padding: 0.1rem;
+    }
+
+    .panel-tab {
+      min-height: 1.65rem;
+      padding: 0.2rem 0.4rem;
+      gap: 0.3rem;
+      font-size: 0.6rem;
+    }
+
+    .stage-header {
+      gap: 0.3rem;
+      padding: 0.25rem 0.5rem;
+    }
+
+    .stage-title-icon {
+      width: 1.65rem;
+      height: 1.65rem;
+    }
+
+    .tool-icon-btn {
+      width: 1.65rem;
+      height: 1.65rem;
+    }
+
+    .stage-canvas {
+      padding: 3.4rem 0.5rem 0.4rem;
+    }
+
+    .stage-footer {
+      flex-direction: row;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.32rem 0.45rem;
+    }
+
+    .status-bar {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 0;
+      gap: 0.4rem;
+      padding: 0.28rem 0.45rem;
+    }
+
+    .status-dot {
+      margin-top: 0.24rem;
+    }
+
+    .status-text {
+      font-size: 0.62rem;
+      line-height: 1.35;
+    }
+
+    .transport {
+      flex: none;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.3rem 0.4rem;
+    }
+
+    .transport-buttons {
+      flex-wrap: nowrap;
+      gap: 0.25rem;
+    }
+
+    .btn {
+      min-height: 1.8rem;
+      gap: 0.25rem;
+      padding: 0.22rem 0.5rem;
+      font-size: 0.64rem;
+    }
+
+    .btn-primary {
+      min-width: 0;
+    }
+
+    .speed-label {
+      display: none;
+    }
+
+    .speed-control {
+      margin-left: 0;
+    }
+
+    .speed-pills {
+      padding: 0.1rem;
+    }
+
+    .speed-btn {
+      padding: 0.18rem 0.34rem;
+      font-size: 0.6rem;
+    }
+  }
+
 </style>

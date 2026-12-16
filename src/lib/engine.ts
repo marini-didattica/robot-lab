@@ -113,6 +113,8 @@ export const MIN_GRID_SIZE = 2;
 export const MAX_GRID_SIZE = 8;
 export const DEFAULT_STEP_LIMIT = 600;
 export const MAX_NUMBER = 999_999;
+/** Value of the one-cell sentinel ring drawn around the editable grid. */
+export const BORDER_VALUE = -1;
 
 export const SLOTS: readonly Slot[] = ['A', 'B'];
 
@@ -211,6 +213,19 @@ export function resizeGrid(grid: Grid, cols: number, rows: number): Grid {
   };
 }
 
+/** True when a robot position lies on the one-cell -1 perimeter. */
+export function isBorderCell(grid: Grid, row: number, col: number): boolean {
+  return row === -1 || row === grid.rows || col === -1 || col === grid.cols;
+}
+
+/**
+ * Reads a cell on the board. Valid positions range from -1 to rows/cols on
+ * each axis: the outer ring always holds BORDER_VALUE (-1).
+ */
+export function cellValueAt(grid: Grid, row: number, col: number): number {
+  return isBorderCell(grid, row, col) ? BORDER_VALUE : grid.cells[row][col];
+}
+
 export function createInitialState(): MachineState {
   return {
     robot: { row: 0, col: 0, dir: 0 },
@@ -302,7 +317,7 @@ function applySimple(
       const move = DIRECTIONS[state.robot.dir];
       const row = state.robot.row + move.dr;
       const col = state.robot.col + move.dc;
-      if (row < 0 || row >= grid.rows || col < 0 || col >= grid.cols) {
+      if (row < -1 || row > grid.rows || col < -1 || col > grid.cols) {
         return {
           state: snapshot(state),
           blockId: block.id,
@@ -314,12 +329,15 @@ function applySimple(
       }
       state.robot.row = row;
       state.robot.col = col;
+      const onBorder = isBorderCell(grid, row, col);
       return {
         state: snapshot(state),
         blockId: block.id,
         kind: 'action',
         status: 'running',
-        message: `Avanti: il robot si sposta in riga ${row + 1}, colonna ${col + 1}.`,
+        message: onBorder
+          ? `Avanti: il robot raggiunge il bordo ${formatNumber(BORDER_VALUE)}.`
+          : `Avanti: il robot si sposta in riga ${row + 1}, colonna ${col + 1}.`,
       };
     }
 
@@ -348,7 +366,7 @@ function applySimple(
     case 'read_a':
     case 'read_b': {
       const slot: Slot = block.type === 'read_a' ? 'A' : 'B';
-      const value = grid.cells[state.robot.row][state.robot.col];
+      const value = cellValueAt(grid, state.robot.row, state.robot.col);
       state.memory[slot] = value;
       return {
         state: snapshot(state),

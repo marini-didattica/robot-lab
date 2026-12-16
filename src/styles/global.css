@@ -36,15 +36,17 @@
   }
 
   html {
+    height: 100%;
     color-scheme: dark;
     background-color: #020908;
-    scroll-behavior: smooth;
-    scrollbar-gutter: stable;
+    overflow: hidden;
   }
 
   body {
     position: relative;
-    min-height: 100dvh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
     font-family: var(--font-sans);
     color: var(--color-text);
     background-color: #020908;
@@ -58,6 +60,19 @@
   body > footer {
     position: relative;
     z-index: 1;
+  }
+
+  body > main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  body > footer {
+    flex: none;
   }
 
   /* Fixed CRT-style backdrop shared by the whole site. */
@@ -202,12 +217,18 @@
     top: 0;
   }
 
-  html.screensaver-open {
+  #main:focus {
+    outline: none;
+  }
+
+  html.screensaver-open,
+  html:has(.screensaver:not([hidden])) {
     overflow: hidden;
     scrollbar-gutter: auto;
   }
 
-  html.screensaver-open body {
+  html.screensaver-open body,
+  html:has(.screensaver:not([hidden])) body {
     overflow: hidden;
   }
 }

@@ -887,6 +887,7 @@
     position: relative;
     display: flex;
     flex-direction: column;
+    height: 100%;
     min-height: 0;
     overflow: hidden;
     border: 1px solid var(--color-border);
@@ -903,6 +904,7 @@
 
   .card-header {
     display: flex;
+    flex: none;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
@@ -1008,6 +1010,7 @@
   .program-body {
     display: grid;
     grid-template-columns: 13.4rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
@@ -1188,7 +1191,6 @@
 
   .workspace {
     min-height: 0;
-    max-height: 660px;
     padding: 0.78rem 0.85rem 1rem;
     overflow-y: auto;
     background:
@@ -1789,8 +1791,8 @@
     }
 
     .workspace {
-      max-height: 58vh;
-      min-height: 12rem;
+      flex: 1 1 auto;
+      min-height: 0;
       padding: 0.7rem 0.65rem 0.9rem;
     }
 

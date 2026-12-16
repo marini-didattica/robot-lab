@@ -13,8 +13,9 @@ leaves the machine.
 ## What you can do
 
 - **Draw the grid** — choose 2–8 columns and rows, type a number in every cell
-  (or fill/reset the cells with one click). The robot always starts in the
-  top-left cell facing right.
+  (or fill/reset the cells with one click). The editable grid is always
+  surrounded by a non-editable ring of `-1` cells marking the edge of the board.
+  The robot always starts in the top-left editable cell facing right.
 - **Program with blocks** — click a block in the palette to add it at the
   insertion cursor, or drag blocks onto the workspace. Blocks can be reordered,
   moved in and out of loops, or deleted.
@@ -33,30 +34,41 @@ leaves the machine.
 - **Control execution** — run/pause, advance one step at a time, reset, and
   change the speed (0.5×, 1×, 2×, 4×). The block being executed is highlighted.
 - **Start from examples** — *Da zero*, *Somma fino a zero*, *Conto alla
-  rovescia*, and *Percorso a L* are ready-made grids and programs.
+  rovescia*, *Fino al bordo*, and *Percorso a L* are ready-made grids and
+  programs.
 - **Read the guide** — the *Come si gioca* dialog summarises the rules and every
   block; the UI is in Italian, uses a single dark terminal theme, and supports
   reduced-motion preferences.
-- **Open the terminal screensaver** — *Salvaschermo* in the navbar opens a
+- **Enter through the terminal entry page** — every visit opens on the
   full-screen CRT-style ASCII scene: code tokens and glyph columns rain behind
-  a reactive robot face, while moving or clicking the pointer sends water
-  ripples through the characters. `Esc` or *Esci* closes it; reduced-motion
-  preferences show a static frame.
+  a reactive robot face, while moving the pointer sends water ripples through
+  the characters. Click or tap anywhere, or press any key, to reveal Robot Lab;
+  the navbar's *Salvaschermo* button still reopens it later, with `Esc` or
+  *Esci* to return to the game. Reduced-motion preferences show a static frame.
 
 ## Language reference
 
 | Block | Behaviour |
 | --- | --- |
-| `Avanti` (forward) | Moves one cell in the current direction. If that would leave the grid, the program stops with an error and the robot stays put. |
+| `Avanti` (forward) | Moves one cell in the current direction. Stepping out of the editable grid lands on the `-1` perimeter; trying to leave the perimeter stops the program with an error and the robot stays put. |
 | `Sinistra` / `Destra` (left / right) | Rotate 90° counter-clockwise / clockwise. |
-| `Leggi in A` / `Leggi in B` (read_a / read_b) | Copy the current cell's number into slot `A` or `B`. |
+| `Leggi in A` / `Leggi in B` (read_a / read_b) | Copy the current cell's number into slot `A` or `B`; on the perimeter this reads `-1`. |
 | `Calcola` | `target = left op right`, where `target` and `left` are slots, `op` is `=`, `+`, `−`, `×`, and `right` is a number or a slot. `=` assigns, e.g. `A = 0`; arithmetic reads both operands before writing the target. |
 | `Ripeti fino a che ...` (repeat_until) | Pre-test loop with a condition on `A`/`B` and numbers only. |
 
-Initial state: robot at row 1, column 1, facing east; `A = 0`, `B = 0`. The
-interpreter stops after 600 steps to catch infinite loops, and numbers are kept
-as safe integers. Grid cells accept integers from −999 to 999; block operands
-clamp to ±999 999.
+Initial state: robot at the top-left editable cell (row 0, column 0 in engine
+coordinates), facing east; `A = 0`, `B = 0`. The visible board is
+`(cols + 2) × (rows + 2)`: robot coordinates run from `-1` to `rows` / `cols`,
+and any coordinate on `-1` or on `rows` / `cols` is a non-editable perimeter cell
+whose value is `-1`. A loop such as `Leggi in A` → `Ripeti fino a che A = -1` →
+(`Avanti`, `Leggi in A`) therefore stops on the edge. The interpreter stops
+after 600 steps to catch infinite loops, and numbers are kept as safe integers.
+Editable grid cells accept integers from −999 to 999; block operands clamp to
+±999 999.
+
+The interface is a single fixed-viewport workspace: the page itself never
+scrolls, blocks and palette scroll inside their panels, and narrower screens use
+the *Griglia* / *Programma* panel switch instead of stacking cards.
 
 ## Development
 
