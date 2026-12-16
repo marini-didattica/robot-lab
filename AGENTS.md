@@ -17,7 +17,12 @@ site intentionally ships one dark theme; there is no light theme or toggle.
   loop condition check. Keep it framework-free.
 - `src/lib/blocks.ts` holds immutable block-tree operations and palette
   factories; `src/lib/presets.ts` builds deterministic example grids/programs
-  (deterministic ids keep SSR and hydration markup identical).
+  (deterministic ids keep SSR and hydration markup identical). There are eight
+  presets (`due-monete`, `danza`, `moneta-fondo`, `angoli`, `somma-riga`,
+  `somma-perimetro`, `tutte-monete`, `somma-totale`); `DEFAULT_PRESET_ID` is
+  `due-monete`, a manual preset with two coins and an empty program. `danza`
+  sets `stepLimit: Infinity` so its endless loop actually keeps running until
+  Pause/Reset; keep that override tied to the loaded preset.
 - `BlockWorkspace.svelte` owns the palette and recursive block editor. Insertion
   via palette clicks uses an explicit cursor (`insertTarget`); drag & drop uses
   drop gaps that are always in the layout plus each list's end zone. Do not make
@@ -28,7 +33,18 @@ site intentionally ships one dark theme; there is no light theme or toggle.
   Engine `Grid` only stores editable cells; the rendered board adds a one-cell
   sentinel ring (`boardCols = grid.cols + 2`, `boardRows = grid.rows + 2`).
   Robot engine coordinates range from `-1` to `rows`/`cols`, and UI positions
-  shift by `+1` (`robotBoardCol/Row`). Border tiles are not inputs.
+  shift by `+1` (`robotBoardCol/Row`). Border tiles are not inputs. Grid rows
+  may be as short as 1 (`MIN_GRID_ROWS = 1`), while columns stay `MIN_GRID_COLS
+  = 2` and both max out at 8.
+- Coins (`Grid.stars: boolean[][]`, parallel to `cells`) are placed with the
+  toolbar star toggle. In star mode the number inputs are disabled and a
+  `.star-toggle` button overlays each editable cell; leaving star mode returns
+  to number editing. `collectedStars` in `MachineState` holds keys from
+  `starKey(row, col)`; `runProgram` seeds the starting cell's coin on run start
+  and `forward` adds a coin when entering a new cell, emitting `starPicked`.
+  Editing/loading/resetting clears `collectedStars`; numbers-only tools keep
+  `stars` intact. The UI mirrors this with the `.star-badge` on uncollected
+  coin tiles and the `collected/total` `.star-counter` in the stage header.
 - The app is locked to the viewport: `html`, `body` and `main` are
   `overflow: hidden` and flex-constrained. `.game-wrap` fills the remaining
   height; `.stage-canvas` is a size container so `.grid-area` can fit via
@@ -75,8 +91,10 @@ site intentionally ships one dark theme; there is no light theme or toggle.
   condition that is false from the start skips the body. Conditions may only
   reference slots `A`/`B` and numbers. New loops default to `A ≠ 0`; presets use
   `≠` conditions (`A ≠ 0`, `A ≠ -1`, `B ≠ 0`) to repeat until zero/the edge.
-- Keep values safe integers; the 600-step limit and moves past the `-1`
-  perimeter are user-facing errors, not crashes. Crossing the editable grid's
+- Keep values safe integers; the 600-step limit (unless a preset overrides it)
+  and moves past the `-1` perimeter are user-facing errors, not crashes. Coins
+  live outside the numeric cells: they never alter `Leggi`/`Calcola` values and
+  are only collected by the robot occupying their cell. Crossing the editable grid's
   edge is valid: it lands on the perimeter (`BORDER_VALUE = -1`), which
   `read_a`/`read_b` read like any other cell via `cellValueAt`.
 - Blocks use four dark tinted terminal tones (move/cyan, read/amber,

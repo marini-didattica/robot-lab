@@ -7,6 +7,7 @@ import {
   formatCondition,
   resizeGrid,
   runProgram,
+  starKey,
   type Block,
   type ComputeBlock,
   type ExecutionEvent,
@@ -25,24 +26,28 @@ function last(events: ExecutionEvent[]): ExecutionEvent {
 const block = (id: string, type: Block['type']): Block => ({ id, type }) as Block;
 
 describe('grid helpers', () => {
-  test('creates empty grids and resizes preserving overlapping cells', () => {
+  test('creates empty grids, supports one-row boards and resizes preserving values and coins', () => {
     const grid = createEmptyGrid(3, 2, 7);
     expect(grid.cells).toEqual([
       [7, 7, 7],
       [7, 7, 7],
     ]);
+    expect(grid.stars).toEqual([
+      [false, false, false],
+      [false, false, false],
+    ]);
 
     grid.cells[0][0] = 4;
     grid.cells[1][2] = 9;
+    grid.stars[0][0] = true;
+    grid.stars[1][2] = true;
 
     const smaller = resizeGrid(grid, 2, 1);
     expect(smaller).toEqual({
       cols: 2,
-      rows: 2,
-      cells: [
-        [4, 7],
-        [7, 7],
-      ],
+      rows: 1,
+      cells: [[4, 7]],
+      stars: [[true, false]],
     });
 
     const bigger = resizeGrid(grid, 5, 3);
@@ -51,9 +56,58 @@ describe('grid helpers', () => {
     expect(bigger.cells[0]).toEqual([4, 7, 7, 0, 0]);
     expect(bigger.cells[1]).toEqual([7, 7, 9, 0, 0]);
     expect(bigger.cells[2]).toEqual([0, 0, 0, 0, 0]);
+    expect(bigger.stars[0]).toEqual([true, false, false, false, false]);
+    expect(bigger.stars[1]).toEqual([false, false, true, false, false]);
+    expect(bigger.stars[2]).toEqual([false, false, false, false, false]);
 
-    expect(resizeGrid(grid, 99, 0)).toMatchObject({ cols: 8, rows: 2 });
-    expect(resizeGrid(grid, -5, 1)).toMatchObject({ cols: 2, rows: 2 });
+    expect(resizeGrid(grid, 99, 0)).toMatchObject({ cols: 8, rows: 1 });
+    expect(resizeGrid(grid, -5, 1)).toMatchObject({ cols: 2, rows: 1 });
+
+    const oneRow = createEmptyGrid(4, 1, 3);
+    expect(oneRow.stars).toEqual([[false, false, false, false]]);
+    expect(resizeGrid(oneRow, 3, 1)).toMatchObject({ cols: 3, rows: 1 });
+  });
+});
+
+describe('coins (stars)', () => {
+  test('picks up a coin when entering its cell, only once', () => {
+    const grid = createEmptyGrid(4, 1, 0);
+    grid.stars[0][2] = true;
+    const events = run(
+      [
+        block('f1', 'forward'),
+        block('f2', 'forward'),
+        block('f3', 'forward'),
+        block('f4', 'forward'),
+        block('r1', 'right'),
+        block('r2', 'right'),
+        block('back1', 'forward'),
+        block('back2', 'forward'),
+      ],
+      grid,
+    );
+    const end = last(events);
+    expect(end.status).toBe('done');
+    // Pickup happens on entering column 2; returning to the same cell does not count twice.
+    expect(events[0].starPicked).toBeUndefined();
+    expect(events[1].starPicked).toBe(true);
+    expect(events[1].message).toContain('moneta');
+    expect(events[1].state.collectedStars).toEqual([starKey(0, 2)]);
+    expect(events[5].starPicked).toBeUndefined();
+    expect(events[5].state.collectedStars).toEqual([starKey(0, 2)]);
+    expect(end.state.collectedStars).toEqual([starKey(0, 2)]);
+    expect(end.message).toContain('Monete raccolte: 1/1');
+  });
+
+  test('collects a coin on the starting cell as soon as the program starts', () => {
+    const grid = createEmptyGrid(3, 1, 0);
+    grid.stars[0][0] = true;
+    const events = run([block('f', 'forward')], grid);
+    expect(events[0].state.collectedStars).toEqual([starKey(0, 0)]);
+    expect(events[0].starPicked).toBeUndefined();
+    expect(last(events).state.collectedStars).toEqual([starKey(0, 0)]);
+    expect(last(events).message).toContain('Monete raccolte: 1/1');
+    expect(last(events).status).toBe('done');
   });
 });
 
@@ -406,45 +460,98 @@ describe('repeat_until (while semantics)', () => {
 });
 
 describe('presets', () => {
-  test('somma sums 2 + 5 + 3 and stops on the 0', () => {
-    const { grid, program } = getPreset('somma').build();
-    const events = run(program, grid);
-    const end = last(events);
-    expect(end.status).toBe('done');
-    expect(end.state.memory).toEqual({ A: 0, B: 10 });
-    expect(end.state.robot).toEqual({ row: 0, col: 3, dir: 0 });
+  test('due-monete is the manual example with two coins and an empty program', () => {
+    const preset = getPreset('due-monete');
+    const { grid, program } = preset.build();
+    expect(preset.manual).toBe(true);
+    expect(program).toEqual([]);
+    expect(grid.rows).toBe(1);
+    expect(grid.cols).toBe(5);
+    expect(grid.stars[0]).toEqual([false, false, true, false, true]);
   });
 
-  test('conta walks four cells while counting down', () => {
-    const { grid, program } = getPreset('conta').build();
-    const end = last(run(program, grid));
-    expect(end.status).toBe('done');
-    expect(end.state.memory).toEqual({ A: 0, B: 0 });
-    expect(end.state.robot).toEqual({ row: 0, col: 4, dir: 0 });
+  test('danza walks to the centre and keeps dancing forever', () => {
+    const preset = getPreset('danza');
+    expect(preset.stepLimit).toBe(Number.POSITIVE_INFINITY);
+    const { grid, program } = preset.build();
+    expect(grid).toMatchObject({ cols: 5, rows: 1 });
+
+    const events = run(program, grid, 80);
+    expect(events[0].state.robot).toEqual({ row: 0, col: 1, dir: 0 });
+    expect(events[1].state.robot).toEqual({ row: 0, col: 2, dir: 0 });
+    expect(events.some((event) => event.state.robot.col === 3)).toBe(true);
+    expect(events.some((event) => event.state.robot.col === 2 && event.state.robot.dir === 0 && event.kind === 'action')).toBe(true);
+    expect(last(events).errorReason).toBe('step_limit');
   });
 
-  test('bordo walks right until it reads the -1 perimeter', () => {
-    const { grid, program } = getPreset('bordo').build();
+  test('moneta-fondo walks right and collects the coin at the far end', () => {
+    const { grid, program } = getPreset('moneta-fondo').build();
     const end = last(run(program, grid));
     expect(end.status).toBe('done');
-    expect(end.state.memory.A).toBe(-1);
+    expect(end.state.robot).toEqual({ row: 0, col: 5, dir: 0 });
+    expect(end.state.collectedStars).toEqual([starKey(0, 5)]);
+    expect(end.message).toContain('Monete raccolte: 1/1');
+  });
+
+  test('angoli collects all four corner coins', () => {
+    const { grid, program } = getPreset('angoli').build();
+    const end = last(run(program, grid));
+    expect(end.status).toBe('done');
+    expect(end.state.robot).toEqual({ row: 3, col: 0, dir: 2 });
+    expect([...end.state.collectedStars].sort()).toEqual(
+      [starKey(0, 0), starKey(0, 4), starKey(3, 4), starKey(3, 0)].sort(),
+    );
+    expect(end.message).toContain('Monete raccolte: 4/4');
+  });
+
+  test('somma-riga sums every number on a straight grid and stops on the -1 border', () => {
+    const { grid, program } = getPreset('somma-riga').build();
+    const end = last(run(program, grid));
+    expect(end.status).toBe('done');
+    expect(end.state.memory).toEqual({ A: -1, B: 23 });
     expect(end.state.robot).toEqual({ row: 0, col: 6, dir: 0 });
   });
 
-  test('percorso walks an L shape using both slots', () => {
-    const { grid, program } = getPreset('percorso').build();
+  test('somma-perimetro sums only the outer cells of the grid', () => {
+    const { grid, program } = getPreset('somma-perimetro').build();
     const end = last(run(program, grid));
     expect(end.status).toBe('done');
-    expect(end.state.memory).toEqual({ A: 0, B: 0 });
-    expect(end.state.robot).toEqual({ row: 2, col: 3, dir: 1 });
+    expect(end.state.memory).toEqual({ A: 5, B: 55 });
+    expect(end.state.robot).toEqual({ row: 1, col: 0, dir: 3 });
+  });
+
+  test('tutte-monete collects every coin on the grid', () => {
+    const { grid, program } = getPreset('tutte-monete').build();
+    const end = last(run(program, grid));
+    expect(end.status).toBe('done');
+    expect(end.state.collectedStars).toHaveLength(6);
+    expect([...end.state.collectedStars].sort()).toEqual(
+      [starKey(0, 1), starKey(0, 3), starKey(1, 0), starKey(1, 2), starKey(2, 1), starKey(2, 3)].sort(),
+    );
+    expect(end.message).toContain('Monete raccolte: 6/6');
+  });
+
+  test('somma-totale sums every cell of the grid', () => {
+    const { grid, program } = getPreset('somma-totale').build();
+    const end = last(run(program, grid));
+    expect(end.status).toBe('done');
+    expect(end.state.memory).toEqual({ A: 5, B: 38 });
+    expect(end.state.robot).toEqual({ row: 2, col: 3, dir: 0 });
   });
 
   test('preset builders return independent, deterministic copies', () => {
-    const first = getPreset('somma').build();
-    const second = getPreset('somma').build();
-    expect(first.program).toEqual(second.program);
-    expect(first.program).not.toBe(second.program);
+    const first = getPreset('due-monete').build();
+    const second = getPreset('due-monete').build();
+    expect(first.grid).toEqual(second.grid);
+    expect(first.grid).not.toBe(second.grid);
     first.grid.cells[0][0] = 999;
-    expect(second.grid.cells[0][0]).toBe(2);
+    first.grid.stars[0][2] = false;
+    expect(second.grid.cells[0][0]).toBe(0);
+    expect(second.grid.stars[0][2]).toBe(true);
+
+    const a = getPreset('somma-riga').build();
+    const b = getPreset('somma-riga').build();
+    expect(a.program).toEqual(b.program);
+    expect(a.program).not.toBe(b.program);
   });
 });

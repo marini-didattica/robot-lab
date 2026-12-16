@@ -9,6 +9,7 @@
     Plus,
     RotateCcw,
     Sparkles,
+    Star,
     StepForward,
     X,
   } from '@lucide/svelte';
@@ -20,12 +21,15 @@
   import {
     BORDER_VALUE,
     cloneGrid,
+    countStars,
     createInitialState,
     formatNumber,
     MAX_GRID_SIZE,
-    MIN_GRID_SIZE,
+    MIN_GRID_COLS,
+    MIN_GRID_ROWS,
     resizeGrid,
     runProgram,
+    starKey,
     type Block,
     type ExecutionEvent,
     type Grid,
@@ -64,6 +68,9 @@
   let bumping = $state(false);
   let speed = $state<number>(1);
   let activePanel = $state<'grid' | 'program'>('grid');
+  let collectedStars = $state<string[]>([]);
+  let starMode = $state(false);
+  let presetStepLimit = $state<number | undefined>(initialPreset.stepLimit);
   let status = $state<{ text: string; kind: StatusKind }>({
     text: presetStatusText(initialPreset),
     kind: 'neutral',
@@ -84,6 +91,8 @@
   const boardRowList = $derived(Array.from({ length: boardRows }, (_, index) => index));
   const robotBoardCol = $derived(robot.col + 1);
   const robotBoardRow = $derived(robot.row + 1);
+  const totalStars = $derived(countStars(grid));
+  const collectedStarCount = $derived(collectedStars.length);
 
   const isBusy = $derived(phase === 'running' || phase === 'paused');
   const stepMs = $derived(SPEED_OPTIONS.find((option) => option.value === speed)?.ms ?? 520);
@@ -98,10 +107,8 @@
   );
 
   function presetStatusText(preset: Preset): string {
-    if (preset.id === 'blank') {
-      return 'Griglia vuota pronta: scrivi i numeri e componi il programma con i blocchi.';
-    }
-    return `Esempio «${preset.label}»: ${preset.description.charAt(0).toLowerCase()}${preset.description.slice(1)}`;
+    const base = `Esempio «${preset.label}»: ${preset.description.charAt(0).toLowerCase()}${preset.description.slice(1)}`;
+    return preset.manual ? `${base} Programma vuoto: componilo tu con i blocchi.` : base;
   }
 
   /* ------------------------------------------------------------ lifecycle */
@@ -163,6 +170,7 @@
     robot = { ...initial.robot };
     rotation = 90;
     memory = { ...initial.memory };
+    collectedStars = [];
     pulseA = 0;
     pulseB = 0;
     activeBlockId = null;
@@ -178,6 +186,7 @@
       rotation += step === 1 ? 90 : -90;
     }
     memory = { ...event.state.memory };
+    collectedStars = [...event.state.collectedStars];
     if (event.memoryPulse === 'A') pulseA += 1;
     if (event.memoryPulse === 'B') pulseB += 1;
     activeBlockId = event.blockId;
@@ -218,11 +227,17 @@
     robot = { ...initial.robot };
     rotation = 90;
     memory = { ...initial.memory };
+    collectedStars = [];
+    starMode = false;
     pulseA = 0;
     pulseB = 0;
     activeBlockId = null;
     activeStatus = 'idle';
-    iterator = runProgram(cloneBlocks(blocks), cloneGrid(grid));
+    iterator = runProgram(
+      cloneBlocks(blocks),
+      cloneGrid(grid),
+      presetStepLimit === undefined ? {} : { stepLimit: presetStepLimit },
+    );
     return true;
   }
 
@@ -354,7 +369,7 @@
 
   function changeCols(delta: number) {
     if (isBusy) return;
-    const cols = Math.min(MAX_GRID_SIZE, Math.max(MIN_GRID_SIZE, grid.cols + delta));
+    const cols = Math.min(MAX_GRID_SIZE, Math.max(MIN_GRID_COLS, grid.cols + delta));
     if (cols === grid.cols) return;
     grid = resizeGrid(grid, cols, grid.rows);
     markGridEdited(`Griglia ridimensionata: ${cols} colonne × ${grid.rows} righe.`);
@@ -362,7 +377,7 @@
 
   function changeRows(delta: number) {
     if (isBusy) return;
-    const rows = Math.min(MAX_GRID_SIZE, Math.max(MIN_GRID_SIZE, grid.rows + delta));
+    const rows = Math.min(MAX_GRID_SIZE, Math.max(MIN_GRID_ROWS, grid.rows + delta));
     if (rows === grid.rows) return;
     grid = resizeGrid(grid, grid.cols, rows);
     markGridEdited(`Griglia ridimensionata: ${grid.cols} colonne × ${rows} righe.`);
@@ -370,24 +385,56 @@
 
   function clearNumbers() {
     if (isBusy) return;
+    collectedStars = [];
     grid = {
       cols: grid.cols,
       rows: grid.rows,
       cells: Array.from({ length: grid.rows }, () => Array.from({ length: grid.cols }, () => 0)),
+      stars: grid.stars.map((row) => [...row]),
     };
     markGridEdited('Tutte le celle valgono 0: ora puoi scrivere i tuoi numeri.');
   }
 
   function fillRandom() {
     if (isBusy) return;
+    collectedStars = [];
     grid = {
       cols: grid.cols,
       rows: grid.rows,
       cells: Array.from({ length: grid.rows }, () =>
         Array.from({ length: grid.cols }, () => Math.floor(Math.random() * 10)),
       ),
+      stars: grid.stars.map((row) => [...row]),
     };
     markGridEdited('Numeri casuali da 0 a 9 generati nella griglia.');
+  }
+
+  /* ----------------------------------------------------------------- coins */
+
+  function toggleStarMode() {
+    if (isBusy) return;
+
+    starMode = !starMode;
+    const message = starMode
+      ? 'Modalità monete: clicca una cella per posizionare o togliere una moneta.'
+      : 'Modalità monete chiusa: puoi di nuovo scrivere i numeri.';
+
+    if (phase !== 'idle') resetToIdle();
+    collectedStars = [];
+    status = { text: message, kind: 'neutral' };
+  }
+
+  function toggleStar(row: number, col: number) {
+    if (isBusy) return;
+
+    const next = !grid.stars[row][col];
+    grid.stars[row][col] = next;
+    collectedStars = [];
+    markGridEdited(
+      next
+        ? `Moneta posizionata in riga ${row + 1}, colonna ${col + 1}.`
+        : `Moneta tolta da riga ${row + 1}, colonna ${col + 1}.`,
+    );
   }
 
   /* -------------------------------------------------------------- program */
@@ -406,6 +453,8 @@
     const preset = getPreset(id);
     const data = preset.build();
     presetId = preset.id;
+    presetStepLimit = preset.stepLimit;
+    starMode = false;
     grid = data.grid;
     blocks = data.program;
     workspaceRevision += 1;
@@ -498,6 +547,17 @@
             </svg>
           </span>
           <h2 class="stage-title">Griglia</h2>
+          {#if totalStars > 0}
+            <span
+              class="star-counter"
+              class:is-complete={collectedStarCount === totalStars}
+              title={`Monete raccolte: ${collectedStarCount} di ${totalStars}`}
+              aria-label={`Monete raccolte: ${collectedStarCount} di ${totalStars}`}
+            >
+              <Star size={12} strokeWidth={2.2} fill="currentColor" aria-hidden="true" />
+              {collectedStarCount}/{totalStars}
+            </span>
+          {/if}
         </div>
 
         <div class="grid-tools">
@@ -510,7 +570,7 @@
               type="button"
               class="dim-btn"
               aria-label="Diminuisci colonne"
-              disabled={isBusy || grid.cols <= MIN_GRID_SIZE}
+              disabled={isBusy || grid.cols <= MIN_GRID_COLS}
               onclick={() => changeCols(-1)}
             >
               <Minus size={13} strokeWidth={2.8} />
@@ -533,7 +593,7 @@
               type="button"
               class="dim-btn"
               aria-label="Diminuisci righe"
-              disabled={isBusy || grid.rows <= MIN_GRID_SIZE}
+              disabled={isBusy || grid.rows <= MIN_GRID_ROWS}
               onclick={() => changeRows(-1)}
             >
               <Minus size={13} strokeWidth={2.8} />
@@ -551,6 +611,18 @@
           </div>
 
           <div class="grid-icon-tools">
+            <button
+              type="button"
+              class="tool-icon-btn star-tool"
+              class:is-active={starMode}
+              title={starMode ? 'Chiudi la modalità monete' : 'Posiziona o togli monete'}
+              aria-label={starMode ? 'Chiudi la modalità monete' : 'Posiziona o togli monete'}
+              aria-pressed={starMode}
+              disabled={isBusy}
+              onclick={toggleStarMode}
+            >
+              <Star size={16} strokeWidth={2.2} fill={starMode ? 'currentColor' : 'none'} />
+            </button>
             <button
               type="button"
               class="tool-icon-btn"
@@ -582,6 +654,7 @@
         >
           <div
             class="grid"
+            class:is-star-mode={starMode}
             bind:this={gridEl}
             role="group"
             aria-label={`Griglia di ${grid.cols} colonne e ${grid.rows} righe, circondata dal bordo ${formatNumber(BORDER_VALUE)}`}
@@ -610,6 +683,8 @@
                     </div>
                   </div>
                 {:else}
+                  {@const hasStar = grid.stars[r][c] === true}
+                  {@const starCollected = collectedStars.includes(starKey(r, c))}
                   <div
                     class="grid-cell"
                     class:is-robot-cell={robotBoardRow === boardRow && robotBoardCol === boardCol}
@@ -617,6 +692,7 @@
                     <label
                       class="tile"
                       class:has-robot={robotBoardRow === boardRow && robotBoardCol === boardCol}
+                      class:has-star={hasStar && !starCollected}
                       class:number-wide={String(grid.cells[r][c]).length >= 4}
                     >
                       <input
@@ -627,14 +703,34 @@
                         spellcheck="false"
                         name={`cell-${r + 1}-${c + 1}`}
                         value={grid.cells[r][c]}
-                        disabled={isBusy}
+                        disabled={isBusy || starMode}
                         aria-label={`Cella riga ${r + 1}, colonna ${c + 1}`}
                         onfocus={(event) => event.currentTarget.select()}
                         oninput={(event) => handleCellInput(event, r, c)}
                         onblur={(event) => handleCellBlur(event, grid.cells[r][c])}
                         onkeydown={(event) => handleCellKeydown(event, r, c)}
                       />
+                      {#if hasStar && !starCollected}
+                        <span class="star-badge" aria-hidden="true">
+                          <Star size={13} strokeWidth={2.1} fill="currentColor" />
+                        </span>
+                      {/if}
                     </label>
+                    {#if starMode}
+                      <button
+                        type="button"
+                        class="star-toggle"
+                        class:is-on={hasStar}
+                        aria-pressed={hasStar}
+                        aria-label={hasStar
+                          ? `Togli la moneta dalla cella riga ${r + 1}, colonna ${c + 1}`
+                          : `Metti una moneta nella cella riga ${r + 1}, colonna ${c + 1}`}
+                        title={hasStar ? 'Togli la moneta' : 'Metti una moneta'}
+                        onclick={() => toggleStar(r, c)}
+                      >
+                        <Star size={20} strokeWidth={2.2} fill={hasStar ? 'currentColor' : 'none'} aria-hidden="true" />
+                      </button>
+                    {/if}
                   </div>
                 {/if}
               {/each}
@@ -776,9 +872,11 @@
             <li>
               <span class="step-num">1</span>
               <div>
-                <strong>Disegna la griglia.</strong> Scegli quante colonne e righe vuoi (da 2 a 8) e
-                scrivi un numero in ogni cella. Il robot parte dalla cella in alto a sinistra e guarda
-                verso destra. Intorno al bordo c’è sempre una cornice di celle <code>−1</code>.
+                <strong>Disegna la griglia.</strong> Scegli da 2 a 8 colonne e da 1 a 8 righe e scrivi
+                un numero in ogni cella. Il robot parte dalla cella in alto a sinistra e guarda verso
+                destra. Intorno al bordo c’è sempre una cornice di celle <code>−1</code>. Con il
+                pulsante stella puoi posizionare o togliere <strong>monete</strong>: quando il robot
+                passa su una cella con una moneta, la raccoglie (compresa quella di partenza).
               </div>
             </li>
             <li>
@@ -805,7 +903,7 @@
           <ul class="guide-blocks">
             <li>
               <span class="guide-chip tone-move">Avanti</span>
-              <span>Avanza di una cella nella direzione in cui guarda. Sul bordo della griglia trova <code>−1</code>; se prova a uscire anche dal bordo, il programma si ferma e te lo segnala.</span>
+              <span>Avanza di una cella nella direzione in cui guarda; se entra in una cella con una moneta, la raccoglie. Sul bordo della griglia trova <code>−1</code>; se prova a uscire anche dal bordo, il programma si ferma e te lo segnala.</span>
             </li>
             <li>
               <span class="guide-chip tone-move">Sinistra · Destra</span>
@@ -833,8 +931,10 @@
             <em>Ripeti mentre</em> controlla la condizione <strong>prima</strong> del corpo: se è
             falsa lo salta, se è vera esegue i blocchi e ricontrolla. Per camminare fino al bordo
             scrivi <code>Leggi in A</code>, poi <em>Ripeti mentre A ≠ −1</em> con dentro
-            <code>Avanti</code> e <code>Leggi in A</code>. Se il programma supera 600 passi viene
-            interrotto per evitare cicli infiniti.
+            <code>Avanti</code> e <code>Leggi in A</code>. Le monete si raccolgono passando sulle
+            celle (compresa quella di partenza). Di solito un programma che supera 600 passi viene
+            interrotto per evitare cicli infiniti; l’esempio <em>Fai ballare il robot</em> è
+            l’eccezione e continua finché non premi <em>Pausa</em> o <em>Azzera</em>.
           </p>
         </section>
       </div>
@@ -866,16 +966,16 @@
   .intro {
     display: flex;
     flex: none;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 0.65rem 1.5rem;
+    gap: 0.65rem 1.1rem;
     margin-bottom: clamp(0.5rem, 1.1vh, 0.85rem);
   }
 
   .intro-copy {
-    flex: 1 1 26rem;
-    min-width: 0;
+    flex: 1 1 16rem;
+    min-width: min(100%, 15rem);
     max-width: 46rem;
   }
 
@@ -961,15 +1061,19 @@
     flex: 0 1 auto;
     align-items: center;
     justify-content: flex-end;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 0.55rem 0.75rem;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .presets {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 0.45rem;
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .presets-label {
@@ -987,13 +1091,22 @@
 
   .preset-pills {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
+    flex-wrap: nowrap;
+    gap: 0.3rem;
+    min-width: 0;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .preset-pills::-webkit-scrollbar {
+    display: none;
   }
 
   .preset-pill,
   .intro-guide {
-    padding: 0.4rem 0.68rem;
+    flex: none;
+    padding: 0.37rem 0.54rem;
     border: 1px solid var(--color-border);
     border-radius: 0.5rem;
     background: color-mix(in oklch, var(--color-surface-solid) 82%, transparent);
@@ -1002,6 +1115,7 @@
     font-size: 0.7rem;
     font-weight: 600;
     line-height: 1.25;
+    white-space: nowrap;
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.035);
     transition:
       background-color var(--transition-fast),
@@ -1174,6 +1288,29 @@
     text-transform: uppercase;
   }
 
+  .star-counter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.26rem;
+    padding: 0.18rem 0.42rem;
+    border: 1px solid color-mix(in oklch, var(--color-warning) 36%, transparent);
+    border-radius: 0.4rem;
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+    font-family: var(--font-code);
+    font-size: 0.64rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .star-counter.is-complete {
+    border-color: color-mix(in oklch, var(--color-success) 40%, transparent);
+    background: var(--color-success-soft);
+    color: var(--color-success);
+  }
+
   .grid-tools {
     display: flex;
     flex-wrap: wrap;
@@ -1279,6 +1416,15 @@
     opacity: 0.4;
   }
 
+  .tool-icon-btn.star-tool.is-active {
+    border-color: color-mix(in oklch, var(--color-warning) 62%, transparent);
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+    box-shadow:
+      0 0 20px -8px color-mix(in oklch, var(--color-warning) 65%, transparent),
+      inset 0 0 12px color-mix(in oklch, var(--color-warning) 12%, transparent);
+  }
+
   .stage-canvas {
     position: relative;
     display: flex;
@@ -1313,6 +1459,7 @@
   }
 
   .grid-cell {
+    position: relative;
     min-width: 0;
     min-height: 0;
     padding: 3px;
@@ -1360,6 +1507,90 @@
       0 0 0 2px color-mix(in oklch, var(--tile-robot-border) 24%, transparent),
       0 0 26px -6px color-mix(in oklch, var(--tile-robot-border) 55%, transparent),
       0 3px 0 #020d0c;
+  }
+
+  .tile.has-star {
+    border-color: color-mix(in oklch, var(--color-warning) 42%, var(--tile-border));
+  }
+
+  .star-badge {
+    position: absolute;
+    top: 0.24rem;
+    right: 0.26rem;
+    z-index: 1;
+    display: inline-flex;
+    color: var(--color-warning);
+    filter: drop-shadow(0 0 6px color-mix(in oklch, var(--color-warning) 62%, transparent));
+    pointer-events: none;
+  }
+
+  .star-badge svg {
+    width: clamp(0.72rem, calc(var(--cell-w) * 0.25), 1.02rem);
+    height: auto;
+  }
+
+  .grid.is-star-mode .cell-input {
+    opacity: 0.22;
+  }
+
+  .grid.is-star-mode .star-badge {
+    display: none;
+  }
+
+  .star-toggle {
+    position: absolute;
+    inset: 3px;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: clamp(0.45rem, calc(var(--cell-w) * 0.14), 0.78rem);
+    background: color-mix(in oklch, #020908 24%, transparent);
+    color: color-mix(in oklch, var(--color-warning) 52%, transparent);
+    cursor: pointer;
+    transition:
+      background-color var(--transition-fast),
+      color var(--transition-fast),
+      box-shadow var(--transition-fast),
+      transform var(--transition-fast);
+  }
+
+  .star-toggle svg {
+    width: clamp(0.95rem, calc(var(--cell-w) * 0.4), 1.5rem);
+    height: auto;
+    opacity: 0.58;
+    transition:
+      opacity var(--transition-fast),
+      transform var(--transition-fast);
+  }
+
+  .star-toggle:hover,
+  .star-toggle:focus-visible {
+    background: color-mix(in oklch, var(--color-warning) 12%, transparent);
+    color: var(--color-warning);
+    box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--color-warning) 62%, transparent);
+    outline: none;
+  }
+
+  .star-toggle:hover svg,
+  .star-toggle:focus-visible svg,
+  .star-toggle.is-on svg {
+    opacity: 1;
+  }
+
+  .star-toggle:hover svg {
+    transform: scale(1.08);
+  }
+
+  .star-toggle.is-on {
+    background: color-mix(in oklch, var(--color-warning) 10%, transparent);
+    color: var(--color-warning);
+    box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.06);
+  }
+
+  .star-toggle.is-on svg {
+    filter: drop-shadow(0 0 7px color-mix(in oklch, var(--color-warning) 68%, transparent));
   }
 
   .tile-border {
@@ -2322,7 +2553,7 @@
     }
 
     .intro-copy {
-      flex: 0 1 auto;
+      flex: 0 0 auto;
       min-width: 0;
       max-width: none;
     }

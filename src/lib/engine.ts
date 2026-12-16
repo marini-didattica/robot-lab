@@ -80,6 +80,8 @@ export interface Grid {
   rows: number;
   /** `cells[row][col]`, integers. */
   cells: number[][];
+  /** `stars[row][col]`, true where an uncollected coin sits. */
+  stars: boolean[][];
 }
 
 export interface RobotState {
@@ -96,6 +98,8 @@ export interface Memory {
 export interface MachineState {
   robot: RobotState;
   memory: Memory;
+  /** Keys (`"row,col"`) of coins picked up during the current run. */
+  collectedStars: string[];
 }
 
 export type StepStatus = 'running' | 'done' | 'error';
@@ -111,10 +115,13 @@ export interface ExecutionEvent {
   message: string;
   /** Slot whose value changed in this step, for the bubble animation. */
   memoryPulse?: Slot | null;
+  /** True when this move picked up a coin from the destination cell. */
+  starPicked?: boolean;
   errorReason?: ErrorReason;
 }
 
-export const MIN_GRID_SIZE = 2;
+export const MIN_GRID_COLS = 2;
+export const MIN_GRID_ROWS = 1;
 export const MAX_GRID_SIZE = 8;
 export const DEFAULT_STEP_LIMIT = 600;
 export const MAX_NUMBER = 999_999;
@@ -194,6 +201,7 @@ export function createEmptyGrid(cols: number, rows: number, fill = 0): Grid {
     cols,
     rows,
     cells: Array.from({ length: rows }, () => Array.from({ length: cols }, () => fill)),
+    stars: Array.from({ length: rows }, () => Array.from({ length: cols }, () => false)),
   };
 }
 
@@ -202,20 +210,43 @@ export function cloneGrid(grid: Grid): Grid {
     cols: grid.cols,
     rows: grid.rows,
     cells: grid.cells.map((row) => [...row]),
+    stars: grid.stars.map((row) => [...row]),
   };
 }
 
-/** Resizes a grid, preserving the values in the overlapping top-left area. */
+/** Resizes a grid, preserving values and coins in the overlapping top-left area. */
 export function resizeGrid(grid: Grid, cols: number, rows: number): Grid {
-  const nextCols = Math.min(MAX_GRID_SIZE, Math.max(MIN_GRID_SIZE, Math.trunc(cols)));
-  const nextRows = Math.min(MAX_GRID_SIZE, Math.max(MIN_GRID_SIZE, Math.trunc(rows)));
+  const nextCols = Math.min(MAX_GRID_SIZE, Math.max(MIN_GRID_COLS, Math.trunc(cols)));
+  const nextRows = Math.min(MAX_GRID_SIZE, Math.max(MIN_GRID_ROWS, Math.trunc(rows)));
   return {
     cols: nextCols,
     rows: nextRows,
     cells: Array.from({ length: nextRows }, (_, r) =>
       Array.from({ length: nextCols }, (_, c) => grid.cells[r]?.[c] ?? 0),
     ),
+    stars: Array.from({ length: nextRows }, (_, r) =>
+      Array.from({ length: nextCols }, (_, c) => grid.stars[r]?.[c] ?? false),
+    ),
   };
+}
+
+/** Stable key for a coin position inside the editable grid. */
+export function starKey(row: number, col: number): string {
+  return `${row},${col}`;
+}
+
+export function hasStarAt(grid: Grid, row: number, col: number): boolean {
+  return row >= 0 && row < grid.rows && col >= 0 && col < grid.cols && grid.stars[row]?.[col] === true;
+}
+
+export function countStars(grid: Grid): number {
+  let count = 0;
+  for (const row of grid.stars) {
+    for (const hasStar of row) {
+      if (hasStar) count += 1;
+    }
+  }
+  return count;
 }
 
 /** True when a robot position lies on the one-cell -1 perimeter. */
@@ -235,6 +266,7 @@ export function createInitialState(): MachineState {
   return {
     robot: { row: 0, col: 0, dir: 0 },
     memory: { A: 0, B: 0 },
+    collectedStars: [],
   };
 }
 
@@ -242,6 +274,7 @@ function snapshot(state: MachineState): MachineState {
   return {
     robot: { ...state.robot },
     memory: { ...state.memory },
+    collectedStars: [...state.collectedStars],
   };
 }
 
@@ -335,14 +368,24 @@ function applySimple(
       state.robot.row = row;
       state.robot.col = col;
       const onBorder = isBorderCell(grid, row, col);
+      const key = starKey(row, col);
+      const pickedStar = hasStarAt(grid, row, col) && !state.collectedStars.includes(key);
+      if (pickedStar) state.collectedStars.push(key);
+
+      let message = `Avanti: il robot si sposta in riga ${row + 1}, colonna ${col + 1}.`;
+      if (onBorder) {
+        message = `Avanti: il robot raggiunge il bordo ${formatNumber(BORDER_VALUE)}.`;
+      } else if (pickedStar) {
+        message = `Avanti: il robot si sposta in riga ${row + 1}, colonna ${col + 1} e raccoglie una moneta!`;
+      }
+
       return {
         state: snapshot(state),
         blockId: block.id,
         kind: 'action',
         status: 'running',
-        message: onBorder
-          ? `Avanti: il robot raggiunge il bordo ${formatNumber(BORDER_VALUE)}.`
-          : `Avanti: il robot si sposta in riga ${row + 1}, colonna ${col + 1}.`,
+        message,
+        starPicked: pickedStar || undefined,
       };
     }
 
@@ -458,6 +501,8 @@ export function* runProgram(
 ): Generator<ExecutionEvent, void, void> {
   const limit = options.stepLimit ?? DEFAULT_STEP_LIMIT;
   const state = createInitialState();
+  // The robot starts on the top-left editable cell and collects a coin there immediately.
+  if (hasStarAt(grid, 0, 0)) state.collectedStars.push(starKey(0, 0));
   const context: ExecContext = { grid, halted: false };
   let steps = 0;
 
@@ -478,12 +523,18 @@ export function* runProgram(
     if (event.status === 'error') return;
   }
 
+  const totalStars = countStars(grid);
+  const starSummary =
+    totalStars > 0
+      ? ` Monete raccolte: ${state.collectedStars.length}/${totalStars}.`
+      : '';
+
   yield {
     state: snapshot(state),
     blockId: null,
     kind: 'done',
     status: 'done',
-    message: `Programma terminato. Memoria finale: A = ${formatNumber(state.memory.A)}, B = ${formatNumber(state.memory.B)}.`,
+    message: `Programma terminato. Memoria finale: A = ${formatNumber(state.memory.A)}, B = ${formatNumber(state.memory.B)}.${starSummary}`,
   };
 }
 
